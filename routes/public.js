@@ -600,35 +600,55 @@ router.get('/terms', (req, res) => {
 });
 
 // GET /sitemap.xml — SEO XML Sitemap
-router.get('/sitemap.xml', (req, res) => {
-    res.header('Content-Type', 'application/xml');
-    const baseUrl = 'https://sv-realestatehyd.vercel.app';
+router.get('/sitemap.xml', async (req, res) => {
+    const baseUrl = 'https://www.svrealestatehyd.com';
     const pages = [
-        '',
-        '/properties',
-        '/interiors',
-        '/interiors/services',
-        '/interiors/projects',
-        '/interiors/contact',
-        '/about',
-        '/services',
-        '/locations',
-        '/contact',
-        '/privacy',
-        '/terms'
+        '', '/properties', '/interiors', '/interiors/services',
+        '/interiors/projects', '/interiors/contact', '/about',
+        '/services', '/locations', '/contact', '/privacy', '/terms'
     ];
-    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-    pages.forEach(p => {
-        xml += `  <url>\n    <loc>${baseUrl}${p}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>${p === '' ? '1.0' : '0.8'}</priority>\n  </url>\n`;
+    const urls = new Set(pages.map(path => `${baseUrl}${path}`));
+    const escapeXml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+    try {
+        if (process.env.VERCEL) {
+            if (cloudLeadsConfigured()) {
+                let offset = 0;
+                const limit = 100;
+                let total = Infinity;
+                while (offset < total && offset < 5000) {
+                    const result = await listCloudProperties({ public: true, limit, offset });
+                    if (!result.success) break;
+                    const batch = result.properties || [];
+                    batch.forEach(property => {
+                        if (property && property.id != null) urls.add(`${baseUrl}/properties/${encodeURIComponent(property.id)}`);
+                    });
+                    total = Number(result.total) || batch.length;
+                    if (batch.length < limit) break;
+                    offset += batch.length;
+                }
+            }
+        } else {
+            const db = getDb();
+            const properties = db.prepare("SELECT id FROM properties WHERE status = 'published' ORDER BY id").all();
+            properties.forEach(property => urls.add(`${baseUrl}/properties/${encodeURIComponent(property.id)}`));
+        }
+    } catch (error) {
+        console.error('Sitemap property URL generation failed:', error.message);
+    }
+
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n';
+    urls.forEach(url => {
+        xml += `  <url>\\n    <loc>${escapeXml(url)}</loc>\\n  </url>\\n`;
     });
     xml += '</urlset>';
-    res.send(xml);
+    res.status(200).type('application/xml').send(xml);
 });
 
 // GET /robots.txt — Robots definition
 router.get('/robots.txt', (req, res) => {
-    res.header('Content-Type', 'text/plain');
-    res.send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://sv-realestatehyd.vercel.app/sitemap.xml\n`);
+    res.type('text/plain').send(`User-agent: *\\nAllow: /\\nDisallow: /admin/\\nDisallow: /api/\\nSitemap: https://www.svrealestatehyd.com/sitemap.xml\\n`);
 });
 
 module.exports = router;
