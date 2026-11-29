@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><%= title %></title>
-    <meta name="description" content="<%= property.seo_description || property.short_description || property.title %>">
+    <meta name="description" content="<%= property.seo_description || property.short_description || property.title %>">\n    <link rel="canonical" href="https://www.svrealestatehyd.com/properties/<%= encodeURIComponent(property.id) %>">
     <!-- Open Graph Social & WhatsApp Previews -->
     <meta property="og:type" content="website">
     <meta property="og:title" content="<%= property.title %> — SV Real Estates Hyderabad">
@@ -215,7 +215,18 @@
                     </div>
 
                     <!-- Amenities & Features -->
-                    <% if (amenities && amenities.length > 0) { %>
+                    <%
+                    let amenities = [];
+                    try {
+                        amenities = Array.isArray(property.amenities)
+                            ? property.amenities
+                            : JSON.parse(property.amenities || '[]');
+                        if (!Array.isArray(amenities)) amenities = [];
+                    } catch (e) {
+                        amenities = [];
+                    }
+                    %>
+                    <% if (amenities.length > 0) { %>
                     <div class="detail-section-card">
                         <h3 class="detail-sec-heading"><i class="fas fa-gem text-gold"></i> Amenities & Lifestyle Features</h3>
                         <div class="amenities-tags-grid">
