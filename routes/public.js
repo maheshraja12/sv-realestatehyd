@@ -638,9 +638,9 @@ router.get('/sitemap.xml', async (req, res) => {
         console.error('Sitemap property URL generation failed:', error.message);
     }
 
-    let xml = '<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n';
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
     urls.forEach(url => {
-        xml += `  <url>\\n    <loc>${escapeXml(url)}</loc>\\n  </url>\\n`;
+        xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n  </url>\n`;
     });
     xml += '</urlset>';
     res.status(200).type('application/xml').send(xml);
@@ -648,7 +648,7 @@ router.get('/sitemap.xml', async (req, res) => {
 
 // GET /robots.txt — Robots definition
 router.get('/robots.txt', (req, res) => {
-    res.type('text/plain').send(`User-agent: *\\nAllow: /\\nDisallow: /admin/\\nDisallow: /api/\\nSitemap: https://www.svrealestatehyd.com/sitemap.xml\\n`);
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nSitemap: https://www.svrealestatehyd.com/sitemap.xml\n`);
 });
 
 module.exports = router;
