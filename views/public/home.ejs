@@ -24,22 +24,32 @@
         <div class="hero-glow hero-glow-2"></div>
         
         <div class="container hero-content">
-            <div class="hero-badge animate-fade-down">
-                <i class="fas fa-crown text-gold"></i>
-                <span>HYDERABAD'S PREMIER REAL ESTATE & INTERIOR ADVISORY</span>
+            <div class="hero-intro-grid">
+                <div class="hero-intro-copy">
+                    <div class="hero-badge animate-fade-down">
+                        <i class="fas fa-crown text-gold"></i>
+                        <span>HYDERABAD'S PREMIER REAL ESTATE & INTERIOR ADVISORY</span>
+                    </div>
+
+                    <h1 class="hero-title animate-fade-up">
+                        <% if (typeof heroTitle !== 'undefined' && heroTitle) { %>
+                            <%- heroTitle %>
+                        <% } else { %>
+                            Redefining <span class="gold-gradient-text">Luxury Living</span>, Strategic Land & Bespoke Interiors
+                        <% } %>
+                    </h1>
+
+                    <p class="hero-subtitle animate-fade-up">
+                        <%= (typeof heroSubtitle !== 'undefined' && heroSubtitle) ? heroSubtitle : 'Explore handpicked luxury villas, HMDA approved plots, 2BHK/3BHK/4BHK gated apartments, and complete home interior solutions across Hyderabad.' %>
+                    </p>
+                </div>
+                <div class="hero-villa-frame animate-fade-up" aria-label="Luxury villa with landscaped gardens">
+                    <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1100&q=82"
+                         alt="Contemporary luxury villa with glass architecture and landscaped surroundings"
+                         width="1100" height="860" fetchpriority="high" decoding="async">
+                    <span class="hero-villa-caption"><i class="fas fa-house-chimney"></i> A higher standard of living</span>
+                </div>
             </div>
-            
-            <h1 class="hero-title animate-fade-up">
-                <% if (typeof heroTitle !== 'undefined' && heroTitle) { %>
-                    <%- heroTitle %>
-                <% } else { %>
-                    Redefining <span class="gold-gradient-text">Luxury Living</span>, Strategic Land & Bespoke Interiors
-                <% } %>
-            </h1>
-            
-            <p class="hero-subtitle animate-fade-up">
-                <%= (typeof heroSubtitle !== 'undefined' && heroSubtitle) ? heroSubtitle : 'Explore handpicked luxury villas, HMDA approved plots, 2BHK/3BHK/4BHK gated apartments, and complete home interior solutions across Hyderabad.' %>
-            </p>
 
             <!-- Hero Search Filter Bar -->
             <div class="hero-search-card animate-fade-up">
