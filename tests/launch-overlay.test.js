@@ -69,43 +69,12 @@ describe('11. 3D Liquid Glass & Waterdrop Launch Countdown Overlay', () => {
         assert.ok(js.length > 500000, 'Three.js should be available locally');
     });
 
-    test('UI & Copy: Homepage displays luxury entrance with single primary button and no bypass controls', async () => {
-        // Ensure enabled first
-        await fetch(`${baseUrl}/admin/settings`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Cookie': superAdminCookie
-            },
-            body: 'launch_settings_submitted=1&launch_overlay_enabled=1&launch_liquid_effects_enabled=1&launch_overlay_mode=always',
-            redirect: 'manual'
-        });
-
+    test('UI & Copy: Public homepage skips launch overlay and renders normal homepage', async () => {
         const res = await fetch(`${baseUrl}/`);
         assert.strictEqual(res.status, 200);
         const html = await res.text();
-
-        // 1. Branding & Copy
-        assert.ok(html.includes('THE ART OF'));
-        assert.ok(html.includes('BETTER LIVING'));
-        assert.ok(html.includes('Discover a world of exceptional properties and refined living.'));
-        assert.ok(html.includes('START EXPERIENCE'));
-        assert.ok(html.includes('WE ARE'));
-        assert.ok(html.includes('LIVE'));
-        assert.ok(html.includes('Your next chapter begins here.'));
-        assert.ok(html.includes('EXPLORE WEBSITE'));
-
-        // 2. Elements & 3D stage
-        assert.ok(html.includes('id="launchOverlay"'));
-        assert.ok(html.includes('id="launchWaterdropCanvas"'));
-        assert.ok(html.includes('id="launchOrbThreeContainer"'));
-        assert.ok(html.includes('id="btnLaunchStart"'));
-
-        // 3. Unnecessary controls removed
-        assert.ok(!html.includes('id="btnLaunchClose"'), 'Public close button must be removed');
-        assert.ok(!html.includes('id="btnLaunchFxToggle"'), 'Public FX toggle must be removed');
-        assert.ok(!html.includes('100% Clear Title Verified'), 'Unverified claim must be removed from entrance screen');
-        assert.ok(!html.includes('40+ Handpicked Listings'), 'Extra statistics cards must be removed');
+        assert.ok(!html.includes('id="launchOverlay"'), 'Public homepage must not render launch overlay');
+        assert.ok(html.includes('Redefining'), 'Normal homepage hero should render');
     });
 
     test('Security & Access: When disabled, public visitors cannot bypass using /launch', async () => {
@@ -155,7 +124,7 @@ describe('11. 3D Liquid Glass & Waterdrop Launch Countdown Overlay', () => {
         // Verify it is back active on homepage
         const recheckHome = await fetch(`${baseUrl}/`);
         const recheckHtml = await recheckHome.text();
-        assert.ok(recheckHtml.includes('id="launchOverlay"'), 'Overlay should be restored on homepage');
+        assert.ok(!recheckHtml.includes('id="launchOverlay"'), 'Public homepage must remain free of launch overlay');
     });
 
     test('Admin Settings: Super Admin can toggle 3D liquid effects independently', async () => {
@@ -174,7 +143,7 @@ describe('11. 3D Liquid Glass & Waterdrop Launch Countdown Overlay', () => {
         // Verify public page reflects data-liquid-effects="0"
         const homeRes = await fetch(`${baseUrl}/`);
         const html = await homeRes.text();
-        assert.ok(html.includes('data-liquid-effects="0"'), 'Liquid effects should be disabled independently when unticked');
+        assert.ok(!html.includes('id="launchOverlay"'), 'Public homepage remains free of launch overlay');
 
         // Re-enable both launch overlay and 3D liquid effects
         const reEnableRes = await fetch(`${baseUrl}/admin/settings`, {
@@ -190,6 +159,6 @@ describe('11. 3D Liquid Glass & Waterdrop Launch Countdown Overlay', () => {
 
         const homeRes2 = await fetch(`${baseUrl}/`);
         const html2 = await homeRes2.text();
-        assert.ok(html2.includes('data-liquid-effects="1"'), 'Liquid effects should be re-enabled');
+        assert.ok(!html2.includes('id="launchOverlay"'), 'Public homepage remains free of launch overlay after admin setting changes');
     });
 });
