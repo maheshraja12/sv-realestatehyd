@@ -1,3 +1,17 @@
+<script>
+(function () {
+    try {
+        var saved = localStorage.getItem('svre-theme');
+        var theme = saved === 'light' || saved === 'dark'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+    } catch (e) {
+        document.documentElement.setAttribute('data-theme',
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    }
+})();
+</script>
 <header class="site-header" id="siteHeader">
     <div class="header-topbar">
         <div class="container topbar-inner">
@@ -40,7 +54,7 @@
                 </ul>
             </nav>
 
-            <div class="header-actions">
+            <div class="header-actions">\n                <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to dark mode" title="Switch theme" aria-pressed="false"><i class="fas fa-moon" aria-hidden="true"></i></button>
                 <button type="button" class="btn btn-gold btn-header-cta" onclick="openEnquiryModal()">
                     <i class="fas fa-envelope"></i> Enquire Now
                 </button>
