@@ -422,7 +422,7 @@ describe('9. Enquiry Experience & Lead Categorization', () => {
     });
 });
 
-describe('10. SEO & AI Chatbot Endpoints', () => {
+describe('10. SEO & Chatbot Removal', () => {
     test('GET /sitemap.xml returns valid XML sitemap with real estate & interior URLs', async () => {
         const res = await fetch(`${baseUrl}/sitemap.xml`);
         assert.strictEqual(res.status, 200);
@@ -440,15 +440,22 @@ describe('10. SEO & AI Chatbot Endpoints', () => {
         assert.ok(txt.includes('Sitemap:'));
     });
 
-    test('POST /api/chatbot/search returns matching property recommendations', async () => {
+    test('Public pages no longer render or load the chatbot widget', async () => {
+        for (const route of ['/', '/about', '/interiors', '/interiors/services', '/interiors/projects', '/interiors/contact']) {
+            const res = await fetch(`${baseUrl}${route}`);
+            assert.strictEqual(res.status, 200, `${route} should remain available`);
+            const html = await res.text();
+            assert.ok(!html.includes('chatbotWidget'), `${route} must not render chatbot markup`);
+            assert.ok(!html.includes('/js/chatbot.js'), `${route} must not load chatbot JavaScript`);
+        }
+    });
+
+    test('Removed chatbot API is no longer mounted', async () => {
         const res = await fetch(`${baseUrl}/api/chatbot/search`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query: 'Kokapet Villa' })
         });
-        assert.strictEqual(res.status, 200);
-        const data = await res.json();
-        assert.ok(Array.isArray(data.properties));
-        assert.ok(typeof data.count === 'number');
+        assert.strictEqual(res.status, 404);
     });
 });
