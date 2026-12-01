@@ -19,6 +19,7 @@ function handleCategoryChange(val) {
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    initThemeToggle();
     initHeaderScroll();
     initEscapeHandler();
     initButtonAutoBindings();
@@ -43,19 +44,61 @@ function toggleMobileNav() {
 }
 
 // ── Header Scroll Glassmorphism ────────────────────────────
+function initThemeToggle() {
+    const button = document.getElementById('themeToggle');
+    if (!button) return;
+
+    const applyTheme = (theme, persist = true) => {
+        const isDark = theme === 'dark';
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        button.innerHTML = isDark
+            ? '<i class="fas fa-sun" aria-hidden="true"></i>'
+            : '<i class="fas fa-moon" aria-hidden="true"></i>';
+        button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        button.setAttribute('aria-pressed', String(isDark));
+        button.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+        if (persist) {
+            try { localStorage.setItem('svre-theme', isDark ? 'dark' : 'light'); } catch (e) {}
+        }
+    };
+
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light', false);
+    button.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+    });
+
+    if (window.matchMedia) {
+        const preference = window.matchMedia('(prefers-color-scheme: dark)');
+        const syncSystemTheme = event => {
+            let saved = null;
+            try { saved = localStorage.getItem('svre-theme'); } catch (e) {}
+            if (!saved) applyTheme(event.matches ? 'dark' : 'light', false);
+        };
+        if (preference.addEventListener) preference.addEventListener('change', syncSystemTheme);
+        else if (preference.addListener) preference.addListener(syncSystemTheme);
+    }
+}
+
 function initHeaderScroll() {
     const header = document.getElementById('siteHeader');
     if (!header) return;
-
+    let ticking = false;
     window.addEventListener('scroll', () => {
-        if (window.scrollY > 30) {
-            header.style.boxShadow = '0 10px 30px rgba(0,0,0,0.8)';
-            header.style.borderBottomColor = 'rgba(212, 175, 55, 0.3)';
-        } else {
-            header.style.boxShadow = 'none';
-            header.style.borderBottomColor = '#272c38';
-        }
-    });
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(() => {
+            const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (window.scrollY > 30) {
+                header.style.boxShadow = dark ? '0 10px 30px rgba(0,0,0,.38)' : '0 10px 30px rgba(30,64,110,.10)';
+                header.style.borderBottomColor = dark ? 'rgba(212,175,55,.3)' : 'rgba(148,163,184,.24)';
+            } else {
+                header.style.boxShadow = '';
+                header.style.borderBottomColor = '';
+            }
+            ticking = false;
+        });
+    }, { passive: true });
 }
 
 // ── Modal Mode Management (Two Options: Schedule Meet & Free Enquiry) ──
