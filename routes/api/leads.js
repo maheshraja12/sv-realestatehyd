@@ -333,8 +333,33 @@ router.post('/public', async (req, res) => {
 router.post('/', requireAuth, async (req, res) => {
     if (!['admin','superadmin'].includes(String(req.session.userRole || '').toLowerCase())) return res.status(403).json({ error: 'Only administrators can create leads.' });
     try {
-        const db = getDb();
         const data = sanitizeObject(req.body);
+        if (process.env.VERCEL) {
+            const pool = getPgPool();
+            if (!pool) return res.status(503).json({ error: 'Persistent database unavailable; lead was not saved.' });
+            const customerName = String(data.customer_name || data.full_name || '').trim();
+            const rawPhone = String(data.phone || data.phone_number || '').trim();
+            if (!customerName || !rawPhone) return res.status(400).json({ error: 'Customer Name and Phone Number are required.' });
+            const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
+            const cleanPhone = digitsOnly.length === 12 && digitsOnly.startsWith('91') ? digitsOnly.slice(2) : (digitsOnly.length >= 10 ? digitsOnly.slice(-10) : rawPhone);
+            const assignedAgentId = data.assigned_agent_id ? Number(data.assigned_agent_id) : (data.assigned_to ? Number(data.assigned_to) : null);
+            if (assignedAgentId) {
+                const agentRow = await pool.query("SELECT id FROM users WHERE id=$1 AND role='agent' AND is_active=1",[assignedAgentId]);
+                if (!agentRow.rows.length) return res.status(400).json({ error: 'Choose an active agent account.' });
+            }
+            const leadCode = 'SV-LEAD-' + Date.now().toString(36).toUpperCase() + '-' + require('node:crypto').randomBytes(3).toString('hex').toUpperCase();
+            const propertyReq = data.property_requirement || data.property_category || 'Residential Plot';
+            const source = normalizeLeadSource(data.source), priority = data.priority || 'medium', status = data.status || 'new';
+            const budget = data.budget || 'Consult / Market Price', preferredLocation = data.preferred_location || 'Hyderabad', notes = data.notes || data.message || null;
+            const saved = await pool.query(
+                'INSERT INTO leads(lead_code,customer_name,full_name,phone,phone_number,email,property_requirement,property_category,budget,preferred_location,message,source,status,priority,assigned_agent_id,assigned_to,next_follow_up,next_follow_up_date) VALUES($1,$2,$2,$3,$3,$4,$5,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$13) RETURNING id,lead_code',
+                [leadCode,customerName,cleanPhone,data.email||null,propertyReq,budget,preferredLocation,notes,source,status,priority,assignedAgentId,data.next_follow_up||null]
+            );
+            await pool.query("INSERT INTO lead_activities(lead_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,'note','Lead Created',$4)",[saved.rows[0].id,req.session.userId,req.session.userName||'Admin','Lead created manually via CRM']);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'CREATE','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Admin',String(saved.rows[0].id),'Created '+leadCode+' for '+customerName,req.ip||null]);
+            return res.status(201).json({success:true,message:'Lead created successfully',lead_id:saved.rows[0].id,lead_code:saved.rows[0].lead_code});
+        }
+        const db = getDb();
         const customerName = String(data.customer_name || data.full_name || '').trim();
         const rawPhone = String(data.phone || data.phone_number || '').trim();
         if (!customerName || !rawPhone) {
