@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initEscapeHandler();
     initButtonAutoBindings();
     initDateInputs();
-    initAutoEnquiryPopup();
+    // Enquiry is user-initiated; avoid interrupting homepage visitors.
 });
 
 function initDateInputs() {
@@ -374,7 +374,7 @@ async function handlePublicEnquirySubmit(e) {
             showFormError(result.error || result.errors?.[0] || 'Submission failed. Please try again or call us.');
         }
     } catch (err) {
-        showFormError('Connection error. Please call our office directly at +91 9346423434.');
+        showFormError('Connection error. Please call our office directly at +91 9390230040.');
     } finally {
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
@@ -445,7 +445,7 @@ function openEnquirySuccessModal(refCode, name, date, time, req) {
     const waLink = document.getElementById('successWhatsAppLink');
     if (waLink) {
         const waMsg = encodeURIComponent(`Hello SV Real Estates, I just submitted an enquiry for ${req || 'Property'} (Ref: ${refCode}). Preferred Date: ${date || 'Today'} ${time || ''}`);
-        waLink.href = `https://wa.me/919346423434?text=${waMsg}`;
+        waLink.href = `https://wa.me/919390230040?text=${waMsg}`;
     }
 
     const successBox = document.getElementById('modalSuccess');
