@@ -93,7 +93,7 @@ function requirePermission(feature) {
         }
         // Normal Admin and Agent accounts are restricted to the leads area only.
         const role = String(req.session.userRole || '').toLowerCase();
-        const leadViewerRoles = ['admin', 'agent', 'sales_executive', 'sales_manager', 'receptionist'];
+        const leadViewerRoles = ['admin'];
         if (feature === 'leads' && leadViewerRoles.includes(role)) {
             return next();
         }
