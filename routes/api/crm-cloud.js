@@ -25,7 +25,7 @@ const idOf = v => { const n=Number(v); return Number.isSafeInteger(n)&&n>0?n:nul
 const isAgent = req => String(req.session.userRole||'').toLowerCase()==='agent';
 const normalize = v => { const k=String(v||'').toLowerCase().trim().replace(/[\s/-]+/g,'_'); const a={new_lead:'new',visit_scheduled:'site_visit_scheduled',visit_completed:'site_visit_completed',won:'converted',closed:'converted',booking:'booking_in_progress',invalid:'spam'}; return a[k]||k; };
 const money = v => { const s=String(v||'').toLowerCase().replace(/,/g,''); let m=s.match(/([\d.]+)\s*(?:cr|crore)/); if(m)return Math.round(+m[1]*1e7); m=s.match(/([\d.]+)\s*(?:l|lakh|lac)/); if(m)return Math.round(+m[1]*1e5); m=s.match(/\d+/); return m?+m[0]:0; };
-const canSeeLead = (lead,req) => !isAgent(req)||Number(lead.assigned_to||lead.assigned_agent_id||0)===Number(req.session.userId);
+const canSeeLead = (lead,req) => !isAgent(req)||Number(lead.assigned_to)===Number(req.session.userId)||Number(lead.assigned_agent_id)===Number(req.session.userId);
 async function gate(req,res,next,feature,agentsAllowed){
  const role=String(req.session.userRole||'').toLowerCase();
  if(role==='superadmin')return next();
