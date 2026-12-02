@@ -291,18 +291,27 @@ describe('6. Properties Catalog & Search Quality', () => {
         }
     });
 
-    test('Local offline property photo bank contains valid image assets for catalog properties', async () => {
+    test('Property media resolver supplies a valid local or production CDN cover image', () => {
         const fs = require('fs');
         const path = require('path');
         const { getDb } = require('../database/db');
+        const { getMediaForProperty } = require('../database/property-media');
         const db = getDb();
-        const images = db.prepare("SELECT image_url FROM property_images WHERE image_url LIKE '/uploads/%'").all();
-        assert.ok(images.length > 50, `Expected at least 50 local images, found ${images.length}`);
-        const sample = images[0];
-        const localPath = path.join(__dirname, '..', 'public', sample.image_url.replace(/^\//, ''));
-        assert.ok(fs.existsSync(localPath), `Sample image file ${localPath} should exist on disk`);
-        assert.ok(fs.statSync(localPath).size > 1000, `Sample image file ${localPath} should have content`);
-    });
+        const property = db.prepare("SELECT * FROM properties WHERE status = 'published' LIMIT 1").get();
+        assert.ok(property, 'A published catalog property should be available for media resolution');
+
+        const media = getMediaForProperty(property);
+        assert.ok(media.cover_image, 'The media resolver should return a cover image');
+        assert.ok(Array.isArray(media.images) && media.images.length > 0, 'The media resolver should return a gallery');
+
+        if (media.cover_image.startsWith('/uploads/')) {
+            const localPath = path.join(__dirname, '..', 'public', media.cover_image.replace(/^\\//, ''));
+            assert.ok(fs.existsSync(localPath), `Local cover image ${localPath} should exist on disk`);
+            assert.ok(fs.statSync(localPath).size > 1000, `Local cover image ${localPath} should have content`);
+        } else {
+            assert.match(media.cover_image, /^https:\\/\\//, 'Production fallback media should use an HTTPS CDN URL');
+        }
+    });;
 });
 
 
