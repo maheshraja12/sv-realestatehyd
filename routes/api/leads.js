@@ -621,7 +621,7 @@ function safeCsvCell(val) {
 
 // GET /api/leads/export/csv — Export leads to CSV (Registered before /:id)
 router.get('/export/csv', requireAuth, async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     let leads = [];
 
     if (process.env.VERCEL) {
