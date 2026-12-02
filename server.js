@@ -169,7 +169,13 @@ if (pgPool) {
 
 app.use(session({
     store: sessionStore,
-    secret: process.env.SESSION_SECRET || 'dev-secret-change-in-production',
+    secret: (() => {
+        const configuredSecret = process.env.SESSION_SECRET;
+        if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !configuredSecret) {
+            throw new Error('SESSION_SECRET must be configured in the deployment environment.');
+        }
+        return configuredSecret || 'local-development-only-session-secret';
+    })(),
     resave: false,
     saveUninitialized: false,
     cookie: {
