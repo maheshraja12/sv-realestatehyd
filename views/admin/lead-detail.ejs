@@ -7,8 +7,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .admin-readonly .note-form,
+        .admin-readonly .lead-sidebar,
+        .admin-readonly #scheduleTaskModal { display: none !important; }
+    </style>
 </head>
-<body class="admin-body">
+<body class="admin-body <%= currentUser && !currentUser.isSuperAdmin ? 'admin-readonly' : '' %>">
     <%- include('../partials/admin-sidebar') %>
     
     <main class="admin-main">
@@ -244,7 +249,8 @@
     <script>
         const leadId = <%= lead.id %>;
         
-        document.getElementById('addNoteForm').addEventListener('submit', async (e) => {
+        const addNoteForm = document.getElementById('addNoteForm');
+        if (addNoteForm) addNoteForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const note = document.getElementById('noteText').value.trim();
             const noteType = document.getElementById('noteType').value;
