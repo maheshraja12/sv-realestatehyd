@@ -302,7 +302,7 @@ router.get('/leads', requirePermission('leads'), async (req, res) => {
         }));
         const total = Number(cloudResult.count || 0);
         const totalPages = Math.ceil(total / limit) || 1;
-        const agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all();
+        const agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : [];
 
         return res.render('admin/leads', {
             title: 'Leads — SV Real Estates Admin',
@@ -348,7 +348,7 @@ router.get('/leads', requirePermission('leads'), async (req, res) => {
     `).all(...params, limit, offset);
 
     const totalPages = Math.ceil(total / limit) || 1;
-    const agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all();
+    const agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : [];
 
     res.render('admin/leads', {
         title: 'Leads — SV Real Estates Admin',
@@ -453,7 +453,7 @@ router.get('/leads/:id', requirePermission('leads'), async (req, res) => {
 
     let agents = [];
     try {
-        agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all();
+        agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : [];
     } catch (e) {}
 
     res.render('admin/lead-detail', {
@@ -498,7 +498,7 @@ router.get('/appointments', requirePermission('appointments'), async (req, res) 
                     agent_name: 'Unassigned'
                 }));
                 let agents = [];
-                try { agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all(); } catch (e) {}
+                try { agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : []; } catch (e) {}
                 return res.render('admin/appointments', {
                     title: 'Site Visits — SV Real Estates Admin',
                     appointments: paged,
@@ -536,7 +536,7 @@ router.get('/appointments', requirePermission('appointments'), async (req, res) 
     `).all(...params, limit, offset);
 
     const totalPages = Math.ceil(total / limit);
-    const agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all();
+    const agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : [];
 
     res.render('admin/appointments', {
         title: 'Site Visits — SV Real Estates Admin',
@@ -1246,7 +1246,7 @@ router.get('/crm', requirePermission('crm'), (req, res) => {
 router.get('/crm/pipeline', requirePermission('crm'), (req, res) => {
     try {
         const db = getDb();
-        const agents = db.prepare("SELECT id, name FROM users WHERE is_active = 1").all();
+        const agents = req.session.userRole === 'superadmin' ? db.prepare("SELECT id, name FROM users WHERE is_active = 1").all() : [];
         res.render('admin/crm-pipeline', {
             title: 'Sales Pipeline (12 Stages) — SV Real Estates Admin',
             agents
