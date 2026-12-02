@@ -599,30 +599,42 @@ router.get('/export/csv', requireAuth, async (req, res) => {
     const db = getDb();
     let leads = [];
 
-    if (process.env.VERCEL || isPostgresConfigured()) {
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const params = [];
+            let where = 'TRUE';
+            if (req.session.userRole === 'agent') {
+                params.push(req.session.userId);
+                where += ' AND (l.assigned_to=$' + params.length + ' OR l.assigned_agent_id=$' + params.length + ')';
+            }
+            const result = await pool.query('SELECT l.lead_code,l.customer_name,l.phone,l.email,l.budget,l.message,l.status,l.contact_preference,l.created_at,l.property_category,l.property_requirement,u.name AS agent_name FROM leads l LEFT JOIN users u ON u.id=COALESCE(l.assigned_to,l.assigned_agent_id) WHERE ' + where + ' ORDER BY l.created_at DESC LIMIT 10000',params);
+            leads = result.rows.map(l => ({
+                lead_code:l.lead_code, customer_name:l.customer_name, phone:l.phone, email:l.email,
+                budget:l.budget||'', message:l.message||'', status:l.status||'new',
+                contact_preference:l.contact_preference||'phone',
+                property_title:l.property_category||l.property_requirement||'General Enquiry',
+                agent_name:l.agent_name||'Unassigned', created_at:l.created_at
+            }));
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'export','lead',NULL,$3,$4)",[req.session.userId,req.session.userName||'Staff',req.session.userRole==='agent'?'Agent exported assigned leads':'Administrator exported leads',req.ip||null]);
+        } catch (pgErr) {
+            console.error('Cloud CSV export failed:', pgErr.message);
+            return res.status(502).json({ error: 'Could not export leads from the persistent database.' });
+        }
+    } else if (isPostgresConfigured()) {
         try {
             const pgResult = await fetchPgLeads({ limit: 5000, offset: 0 });
-            if (pgResult && pgResult.success && pgResult.data && pgResult.data.length > 0) {
-                leads = pgResult.data.map(l => ({
-                    lead_code: l.lead_code || `SV-LEAD-${String(l.id).padStart(5, '0')}`,
-                    customer_name: l.customer_name || l.full_name || 'Buyer',
-                    phone: l.phone || l.phone_number || '',
-                    email: l.email || '',
-                    budget: l.budget || '',
-                    message: l.message || '',
-                    status: l.status || 'new',
-                    contact_preference: l.contact_preference || 'phone',
-                    property_title: l.property_category || l.property_requirement || 'General Enquiry',
-                    agent_name: 'Unassigned',
-                    created_at: l.created_at
-                }));
-            }
-        } catch (pgErr) {
-            console.error('Cloud CSV export notice:', pgErr.message);
-        }
+            if (pgResult && pgResult.success && pgResult.data) leads = pgResult.data.map(l => ({
+                lead_code:l.lead_code, customer_name:l.customer_name||l.full_name||'Buyer',
+                phone:l.phone||l.phone_number||'', email:l.email||'', budget:l.budget||'',
+                message:l.message||'', status:l.status||'new', contact_preference:l.contact_preference||'phone',
+                property_title:l.property_category||l.property_requirement||'General Enquiry',
+                agent_name:'Unassigned', created_at:l.created_at
+            }));
+        } catch (pgErr) { console.error('Cloud CSV export notice:', pgErr.message); }
     }
-
-    if (leads.length === 0) {
+    if (leads.length === 0 && !process.env.VERCEL) {
         try {
             leads = db.prepare(`
                 SELECT l.lead_code, l.customer_name, l.phone, l.email, l.budget,
