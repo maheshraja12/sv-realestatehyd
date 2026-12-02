@@ -271,7 +271,9 @@ const apiLeadRoutes = require('./routes/api/leads');
 const apiAppointmentRoutes = require('./routes/api/appointments');
 const apiDashboardRoutes = require('./routes/api/dashboard');
 const apiNotificationRoutes = require('./routes/api/notifications');
-const apiCrmRoutes = require('./routes/api/crm');
+const apiCrmRoutes = process.env.VERCEL
+    ? require('./routes/api/crm-cloud')
+    : require('./routes/api/crm');
 
 // Apply rate limiters
 app.use('/admin/login', loginLimiter);
