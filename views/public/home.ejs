@@ -42,14 +42,7 @@
                     <p class="hero-subtitle animate-fade-up">
                         <%= (typeof heroSubtitle !== 'undefined' && heroSubtitle) ? heroSubtitle : 'Explore handpicked luxury villas, HMDA approved plots, 2BHK/3BHK/4BHK gated apartments, and complete home interior solutions across Hyderabad.' %>
                     </p>
-                </div>
-                <div class="hero-villa-frame animate-fade-up" aria-label="Luxury villa with landscaped gardens">
-                    <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1100&q=82"
-                         alt="Contemporary luxury villa with glass architecture and landscaped surroundings"
-                         width="1100" height="860" fetchpriority="high" decoding="async">
-                    <span class="hero-villa-caption"><i class="fas fa-house-chimney"></i> A higher standard of living</span>
-                </div>
-            </div>
+                </div></div>
 
             <!-- Hero Search Filter Bar -->
             <div class="hero-search-card animate-fade-up">
@@ -479,5 +472,9 @@
 
     <!-- Scripts -->
     <script src="/js/main.js"></script>
+
+<script>
+(() => { const hero=document.querySelector('.hero-section'); if(!hero) return; const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; if(!reduced){hero.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=hero.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5;const y=(e.clientY-r.top)/r.height-.5;hero.style.setProperty('--hero-shift-x',(x*-13).toFixed(1)+'px');hero.style.setProperty('--hero-shift-y',(y*-9).toFixed(1)+'px')});hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--hero-shift-x','0px');hero.style.setProperty('--hero-shift-y','0px')})}hero.addEventListener('click',e=>{if(e.target.closest('a,button,input,select,textarea,label'))return;hero.classList.add('is-hero-pressed');window.setTimeout(()=>hero.classList.remove('is-hero-pressed'),420)})})();
+</script>
 </body>
 </html>
