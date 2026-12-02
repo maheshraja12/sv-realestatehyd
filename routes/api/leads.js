@@ -880,32 +880,49 @@ router.patch('/:id/assign', requireAuth, async (req, res) => {
 });
 
 // POST /api/leads/:id/notes — Add note
-router.post('/:id/notes', requireAuth, (req, res) => {
-    const db = getDb();
+router.post('/:id/notes', requireAuth, async (req, res) => {
     const { note, note_type } = req.body;
-    if (!note || !note.trim()) return res.status(400).json({ error: 'Note is required' });
-
-    const result = db.prepare(`
-        INSERT INTO lead_notes (lead_id, user_id, note, note_type)
-        VALUES (?, ?, ?, ?)
-    `).run(req.params.id, req.session.userId, note.trim(), note_type || 'note');
-
+    if (!note || !String(note).trim()) return res.status(400).json({ error: 'Note is required' });
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) return res.status(403).json({ error: 'You can only add notes to your assigned leads.' });
+            const saved = await pool.query('INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING id',[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff',note_type||'note','Note added',String(note).trim(),JSON.stringify({note_type:note_type||'note'})]);
+            return res.json({ id: saved.rows[0].id, message: 'Note added' });
+        } catch (err) { console.error('[API LEAD NOTE]',err.message); return res.status(500).json({ error: 'Could not save note.' }); }
+    }
+    const db = getDb();
+    const result = db.prepare('INSERT INTO lead_notes (lead_id, user_id, note, note_type) VALUES (?, ?, ?, ?)').run(req.params.id, req.session.userId, String(note).trim(), note_type || 'note');
     res.json({ id: result.lastInsertRowid, message: 'Note added' });
 });
 
 // PATCH /api/leads/:id/follow-up — Set follow-up date
 router.patch('/:id/follow-up', requireAuth, async (req, res) => {
-    const db = getDb();
     const { next_follow_up } = req.body;
-    db.prepare("UPDATE leads SET next_follow_up = ?, updated_at = datetime('now') WHERE id = ?").run(next_follow_up || null, req.params.id);
-
-    if (isPostgresConfigured()) {
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
         try {
-            const { updateLead } = require('../../database/postgres');
-            await updateLead(req.params.id, { next_follow_up_date: next_follow_up || null });
-        } catch (e) {}
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) return res.status(403).json({ error: 'You can only schedule follow-ups for your assigned leads.' });
+            await pool.query('UPDATE leads SET next_follow_up=$1,next_follow_up_date=$1,updated_at=NOW() WHERE id=$2',[next_follow_up||null,leadId]);
+            await pool.query("INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,$4,'follow_up','Follow-up date updated',$5)",[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff',next_follow_up||'Cleared']);
+            return res.json({ message: 'Follow-up date updated' });
+        } catch (err) { console.error('[API LEAD FOLLOWUP]',err.message); return res.status(500).json({ error: 'Could not update follow-up date.' }); }
     }
-
+    const db = getDb();
+    db.prepare("UPDATE leads SET next_follow_up = ?, updated_at = datetime('now') WHERE id = ?").run(next_follow_up || null, req.params.id);
+    if (isPostgresConfigured()) {
+        try { const { updateLead } = require('../../database/postgres'); await updateLead(req.params.id, { next_follow_up_date: next_follow_up || null }); } catch (e) {}
+    }
     res.json({ message: 'Follow-up date updated' });
 });
 
