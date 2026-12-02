@@ -808,6 +808,27 @@ const handleStatusUpdate = async (req, res) => {
     if (!validStatuses.includes(normalizedStatus)) return res.status(400).json({ error: 'Invalid status' });
     const finalStatus = normalizedStatus;
 
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,status,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) {
+                return res.status(403).json({ error: 'You can only update leads assigned to you.' });
+            }
+            await pool.query('UPDATE leads SET status=$1,updated_at=NOW() WHERE id=$2',[finalStatus,leadId]);
+            await pool.query("INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes,metadata) VALUES($1,$2,$3,$4,'status_change',$5,$6,$7::jsonb)",[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff','Status changed to '+finalStatus.replace(/_/g,' '),'Status changed from "'+lead.status+'" to "'+finalStatus+'"',JSON.stringify({old_status:lead.status,new_status:finalStatus})]);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'update_status','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Staff',String(leadId),lead.status+' → '+finalStatus,req.ip||null]);
+            return res.json({ message: 'Status updated' });
+        } catch (err) {
+            console.error('[API LEAD STATUS]',err.message);
+            return res.status(500).json({ error: 'Could not update lead status.' });
+        }
+    }
+
     let lead = null;
     try {
         lead = db.prepare('SELECT status FROM leads WHERE id = ?').get(req.params.id);
