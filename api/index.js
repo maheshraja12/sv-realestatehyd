@@ -25,11 +25,11 @@ module.exports = (req, res) => {
     if (matchedPath && (req.url === '/api' || req.url.startsWith('/api/index.js'))) {
         req.url = matchedPath;
     } else if (req.url && req.url.startsWith('/api/index.js')) {
-        req.url = req.url.replace(/^\\/api\\/index\\.js/, '') || '/';
+        req.url = req.url.replace(/^\/api\/index\.js/, '') || '/';
     } else if (req.url === '/api') {
         req.url = '/';
     } else if (req.url && req.url.startsWith('/api/admin')) {
-        req.url = req.url.replace(/^\\/api/, '');
+        req.url = req.url.replace(/^\/api/, '');
     }
 
     try {
