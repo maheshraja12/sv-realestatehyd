@@ -37,8 +37,8 @@ const {
     getLeadFilterForUser
 } = require('../../middleware/auth');
 
-// All CRM endpoints require authentication
-router.use(requireAuth);
+// All CRM endpoints are Super Admin only. Agent-specific scoped endpoints will be added separately.
+router.use(requireAuth, requireSuperAdmin);
 
 // Canonical 12 Pipeline Stages
 const PIPELINE_STAGES = [
