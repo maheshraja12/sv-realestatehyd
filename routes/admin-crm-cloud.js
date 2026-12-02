@@ -155,7 +155,7 @@ router.post('/settings/permissions', requireSuperAdmin, async (req, res) => {
 });
 
 // Persistent lead inbox. Agents can only see records assigned to them.
-router.get('/leads', async (req, res) => {
+router.get('/leads', (req, res, next) => gate(req, res, next, 'leads', true), async (req, res) => {
     const pool = poolFor(res);
     if (!pool) return;
     try {
@@ -193,7 +193,7 @@ router.get('/leads', async (req, res) => {
     }
 });
 
-router.get('/leads/:id', async (req, res) => {
+router.get('/leads/:id', (req, res, next) => gate(req, res, next, 'leads', true), async (req, res) => {
     const pool = poolFor(res);
     if (!pool) return;
     const id = idOf(req.params.id);
