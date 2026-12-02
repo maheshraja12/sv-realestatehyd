@@ -17,7 +17,7 @@ function normalizeLeadSource(src) {
 
 const { getDb } = require('../../database/db');
 const { cloudLeadsConfigured, submitCloudLead, listCloudLeads } = require('../../database/cloud-leads');
-const { requireAuth, auditLog, notifyAllAdmins, logLeadActivity } = require('../../middleware/auth');
+const { requireAuth, requireSuperAdmin, requirePermission, auditLog, notifyAllAdmins, logLeadActivity } = require('../../middleware/auth');
 const { sanitizeObject, validateEnquiryData } = require('../../middleware/validation');
 const { insertEnquiry, fetchEnquiries, getEnquiryById, isMySqlConfigured, updateEnquiryStatus } = require('../../database/mysql');
 const { 
@@ -329,7 +329,7 @@ router.post('/public', async (req, res) => {
 // ── Admin Endpoints ───────────────────────────────────────
 
 // POST /api/leads — Create new lead manually (admin/crm)
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireSuperAdmin, async (req, res) => {
     try {
         const db = getDb();
         const data = sanitizeObject(req.body);
@@ -453,7 +453,7 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 // GET /api/leads — List leads (admin)
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requirePermission('leads'), async (req, res) => {
     const db = getDb();
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 25;
@@ -605,7 +605,7 @@ function safeCsvCell(val) {
 }
 
 // GET /api/leads/export/csv — Export leads to CSV (Registered before /:id)
-router.get('/export/csv', requireAuth, async (req, res) => {
+router.get('/export/csv', requireSuperAdmin, async (req, res) => {
     const db = getDb();
     let leads = [];
 
@@ -664,7 +664,7 @@ router.get('/export/csv', requireAuth, async (req, res) => {
 });
 
 // GET /api/leads/:id — Lead detail (admin)
-router.get('/:id', requireAuth, async (req, res) => {
+router.get('/:id', requirePermission('leads'), async (req, res) => {
     const db = getDb();
     let lead = null;
 
@@ -830,11 +830,11 @@ const handleStatusUpdate = async (req, res) => {
     res.json({ message: 'Status updated' });
 };
 
-router.patch('/:id/status', requireAuth, handleStatusUpdate);
-router.put('/:id/status', requireAuth, handleStatusUpdate);
+router.patch('/:id/status', requireSuperAdmin, handleStatusUpdate);
+router.put('/:id/status', requireSuperAdmin, handleStatusUpdate);
 
 // PATCH /api/leads/:id/assign — Assign agent
-router.patch('/:id/assign', requireAuth, async (req, res) => {
+router.patch('/:id/assign', requireSuperAdmin, async (req, res) => {
     const db = getDb();
     const { agent_id } = req.body;
     db.prepare("UPDATE leads SET assigned_agent_id = ?, updated_at = datetime('now') WHERE id = ?").run(agent_id || null, req.params.id);
@@ -857,7 +857,7 @@ router.patch('/:id/assign', requireAuth, async (req, res) => {
 });
 
 // POST /api/leads/:id/notes — Add note
-router.post('/:id/notes', requireAuth, (req, res) => {
+router.post('/:id/notes', requireSuperAdmin, (req, res) => {
     const db = getDb();
     const { note, note_type } = req.body;
     if (!note || !note.trim()) return res.status(400).json({ error: 'Note is required' });
@@ -871,7 +871,7 @@ router.post('/:id/notes', requireAuth, (req, res) => {
 });
 
 // PATCH /api/leads/:id/follow-up — Set follow-up date
-router.patch('/:id/follow-up', requireAuth, async (req, res) => {
+router.patch('/:id/follow-up', requireSuperAdmin, async (req, res) => {
     const db = getDb();
     const { next_follow_up } = req.body;
     db.prepare("UPDATE leads SET next_follow_up = ?, updated_at = datetime('now') WHERE id = ?").run(next_follow_up || null, req.params.id);
