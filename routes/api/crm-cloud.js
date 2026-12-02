@@ -129,6 +129,31 @@ router.post('/employees/:id/reset-password',requireSuperAdmin,async(req,res)=>{
  catch(e){console.error('[CRM PASSWORD RESET]',e.message);res.status(500).json({error:'Could not reset password.'});}
 });
 
+// Manual lead creation from the CRM pipeline modal.
+router.post('/leads',(req,res,next)=>gate(req,res,next,'leads',false),async(req,res)=>{
+ const p=poolFor(res);if(!p)return;
+ const name=String(req.body.customer_name||req.body.full_name||'').trim(),raw=String(req.body.phone||req.body.phone_number||'').trim();
+ if(!name||!raw)return res.status(400).json({error:'Customer name and phone are required.'});
+ const digits=raw.replace(/\D/g,''),phone=digits.length===12&&digits.startsWith('91')?digits.slice(2):(digits.length>=10?digits.slice(-10):raw);
+ const role=String(req.session.userRole||'').toLowerCase(),requested=idOf(req.body.assigned_agent_id||req.body.assigned_to);
+ if(role==='agent'&&requested&&requested!==Number(req.session.userId))return res.status(403).json({error:'Agents can only assign leads to themselves.'});
+ const assignedAgent=role==='agent'?Number(req.session.userId):requested;
+ const source=String(req.body.source||'phone').toLowerCase().replace(/[\s_-]+/g,'');
+ const sourceValue=source.includes('walk')||source.includes('office')?'walkin':source.includes('refer')?'referral':source.includes('chat')?'chatbot':source.includes('web')||source.includes('site')||source.includes('form')?'website':'phone';
+ const status=normalize(req.body.status||'new');if(!STAGE_SET.has(status))return res.status(400).json({error:'Invalid lead status.'});
+ try{
+  const result=await tx(p,async db=>{
+   const code='SV-LEAD-'+Date.now().toString(36).toUpperCase()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+   const category=req.body.property_requirement||req.body.property_category||'Residential Plot';
+   const r=await db.query('INSERT INTO leads(lead_code,customer_name,full_name,phone,phone_number,email,property_category,property_requirement,budget,preferred_location,message,source,status,priority,assigned_agent_id,assigned_to) VALUES($1,$2,$2,$3,$3,$4,$5,$5,$6,$7,$8,$9,$10,$11,$12,$12) RETURNING id,lead_code',[code,name,phone,req.body.email||null,category,req.body.budget||'Consult / Market Price',req.body.preferred_location||'Hyderabad',req.body.notes||req.body.message||null,sourceValue,status,req.body.priority||'medium',assignedAgent]);
+   await addActivity(db,req,{lead_id:r.rows[0].id,type:'note',title:'Lead Created',notes:'Created manually via CRM'});
+   await addAudit(db,req,'create','lead',r.rows[0].id,'Created '+code+' for '+name);
+   return r.rows[0];
+  });
+  res.status(201).json({success:true,message:'Lead created successfully',lead_id:result.id,lead_code:result.lead_code});
+ }catch(e){console.error('[CRM LEAD CREATE]',e.message);res.status(500).json({error:'Failed to create lead.'});}
+});
+
 // Bulk actions and activity logging
 router.post('/leads/bulk-assign',(req,res,next)=>gate(req,res,next,'leads',false),async(req,res)=>{
  const p=poolFor(res);if(!p)return;const ids=Array.isArray(req.body.lead_ids)?req.body.lead_ids.map(idOf).filter(Boolean):[],agentId=req.body.agent_id?idOf(req.body.agent_id):null;if(!ids.length)return res.status(400).json({error:'Select at least one lead.'});
