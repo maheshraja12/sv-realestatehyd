@@ -7,8 +7,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .admin-readonly .header-right button[onclick="openAddLeadModal()"],
+        .admin-readonly .header-right a[href="/api/leads/export/csv"],
+        .admin-readonly .table-info span:last-child,
+        .admin-readonly .data-table th:first-child,
+        .admin-readonly .data-table td:first-child,
+        .admin-readonly #bulkActionBar,
+        .admin-readonly #addLeadModal { display: none !important; }
+    </style>
 </head>
-<body class="admin-body">
+<body class="admin-body <%= currentUser && !currentUser.isSuperAdmin ? 'admin-readonly' : '' %>">
     <%- include('../partials/admin-sidebar') %>
     
     <main class="admin-main">
@@ -136,6 +145,7 @@
                                 <% } %>
                             </td>
                             <td>
+                                <% if (currentUser && currentUser.isSuperAdmin) { %>
                                 <select class="inline-status" onchange="updateLeadStatus(<%= lead.id %>, this.value); event.stopPropagation();">
                                     <option value="new" <%= lead.status === 'new' ? 'selected' : '' %>>New</option>
                                     <option value="not_contacted" <%= lead.status === 'not_contacted' ? 'selected' : '' %>>Not Contacted</option>
@@ -148,6 +158,9 @@
                                     <option value="lost" <%= lead.status === 'lost' ? 'selected' : '' %>>Lost</option>
                                     <option value="spam" <%= lead.status === 'spam' ? 'selected' : '' %>>Spam</option>
                                 </select>
+                                <% } else { %>
+                                <span class="badge"><%= (lead.status || 'new').replace(/_/g, ' ') %></span>
+                                <% } %>
                             </td>
                             <td>
                                 <div style="font-weight:600;"><%= formatDate(lead.created_at) %></div>
