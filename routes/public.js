@@ -12,12 +12,14 @@ function getLeadershipProfiles(db) {
     try {
         const rows = db.prepare(`
             SELECT * FROM leadership_profiles 
-            WHERE is_active = 1 
+            WHERE is_active = 1
+              AND COALESCE(role_type, '') <> 'managing_director'
+              AND LOWER(COALESCE(designation, '')) <> 'managing director'
             ORDER BY display_order ASC, id ASC
         `).all();
         if (rows && rows.length > 0) return rows;
     } catch (e) { }
-    // Fallback if table empty
+    // Safe public fallback: show only the founder; do not reintroduce removed leadership titles.
     return [
         {
             id: 1,
@@ -26,16 +28,6 @@ function getLeadershipProfiles(db) {
             role_type: 'founder',
             bio: 'Visionary founder guiding SV Real Estates with over two decades of land acquisition, development excellence, and trusted property leadership across Hyderabad.',
             experience_years: 20,
-            show_on_home: 1,
-            show_on_about: 1
-        },
-        {
-            id: 2,
-            name: 'D. Manikanta',
-            designation: 'Managing Director',
-            role_type: 'managing_director',
-            bio: 'Leading executive operations, client advisory, luxury acquisitions, and project delivery with end-to-end transparency and verified compliance.',
-            experience_years: 15,
             show_on_home: 1,
             show_on_about: 1
         }
