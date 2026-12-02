@@ -223,36 +223,30 @@ describe('5. Admin Authentication & Role-Based Permissions Workflow', () => {
         assert.strictEqual(res.headers.get('location'), '/admin/leads');
     });
 
-    test('Super Admin can toggle Normal Admin permissions dynamically', async () => {
-        // Enable dashboard permission for Normal Admin
+    test('Super Admin cannot grant Normal Admin access beyond Leads & Enquiries', async () => {
         const postRes = await fetch(`${baseUrl}/admin/settings/permissions`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'Cookie': superAdminCookie
             },
-            body: 'perm_dashboard=1&perm_leads=1',
+            body: 'perm_dashboard=1&perm_leads=1&perm_crm=1&perm_properties=1&perm_appointments=1',
             redirect: 'manual'
         });
-        assert.ok([302, 307].includes(postRes.status));
+        assert.ok([302, 303, 307].includes(postRes.status));
 
-        // Normal Admin can now access /admin/dashboard
         const dashRes = await fetch(`${baseUrl}/admin/dashboard`, {
+            headers: { 'Cookie': normalAdminCookie },
+            redirect: 'manual'
+        });
+        assert.ok([302, 307].includes(dashRes.status));
+        assert.strictEqual(dashRes.headers.get('location'), '/admin/leads');
+
+        const statsRes = await fetch(`${baseUrl}/api/dashboard/stats`, {
             headers: { 'Cookie': normalAdminCookie }
         });
-        assert.strictEqual(dashRes.status, 200);
-
-        // Reset permission back to standard CRM defaults
-        await fetch(`${baseUrl}/admin/settings/permissions`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Cookie': superAdminCookie
-            },
-            body: 'perm_leads=1&perm_dashboard=1&perm_crm=1&perm_pipeline=1&perm_customers=1&perm_followups=1&perm_appointments=1&perm_reports=1&perm_properties=1&perm_interiors=1',
-            redirect: 'manual'
-        });
-    });
+        assert.strictEqual(statsRes.status, 403);
+    });    });
 });
 
 describe('6. Properties Catalog & Search Quality', () => {
