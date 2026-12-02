@@ -86,91 +86,24 @@
                     </div>
                 </div>
 
-                <!-- Right: Contact Form -->
+                <!-- One shared enquiry experience across the website -->
                 <div class="contact-form-col">
                     <div class="contact-form-card">
                         <div class="form-card-header">
-                            <span class="form-tag">SEND A MESSAGE</span>
-                            <h3>Request Callback or Site Visit</h3>
-                            <p>Fill out the details below and a senior advisor will reach out within 30 minutes.</p>
+                            <span class="form-tag">PERSONAL PROPERTY ASSISTANCE</span>
+                            <h3>Tell Us What You’re Looking For</h3>
+                            <p>Use the same secure enquiry form available across SV Real Estates. Share your requirements once and our team will follow up.</p>
                         </div>
-
-                        <form id="contactPageForm" action="javascript:void(0);" method="POST" onsubmit="event.preventDefault(); return handleContactPageSubmit(event);">
-                            <div class="form-grid-modal">
-                                <div class="form-group-modal">
-                                    <label for="contactName">Your Name *</label>
-                                    <input type="text" id="contactName" name="customer_name" required placeholder="e.g. Anand Rao">
-                                </div>
-
-                                <div class="form-group-modal">
-                                    <label for="contactPhone">Phone / WhatsApp Number *</label>
-                                    <input type="tel" id="contactPhone" name="phone" required placeholder="e.g. 9876543210" autocomplete="tel">
-                                </div>
-
-                                <div class="form-group-modal">
-                                    <label for="contactEmail">Email Address</label>
-                                    <input type="email" id="contactEmail" name="email" placeholder="e.g. anand@example.com">
-                                </div>
-
-                                <div class="form-group-modal">
-                                    <label for="contactCategory">Interested In</label>
-                                    <select id="contactCategory" name="property_category">
-                                        <option value="">Select Property Type</option>
-                                        <option value="villa">Luxury Villa</option>
-                                        <option value="residential_plot">Residential Plot</option>
-                                        <option value="apartment">Gated Apartment</option>
-                                        <option value="commercial">Commercial Land / Space</option>
-                                        <option value="agricultural_land">Farm Land</option>
-                                    </select>
-                                </div>
-
-                                <div class="form-group-modal">
-                                    <label for="contactLocation">Preferred Location</label>
-                                    <input type="text" id="contactLocation" name="preferred_location" placeholder="e.g. Kokapet, Jubilee Hills, Tellapur">
-                                </div>
-
-                                <div class="form-group-modal">
-                                    <label for="contactBudget">Budget Range</label>
-                                    <select id="contactBudget" name="budget">
-                                        <option value="">Select Budget</option>
-                                        <option value="Under ₹1 Cr">Under ₹1 Cr</option>
-                                        <option value="₹1 Cr - ₹2.5 Cr">₹1 Cr - ₹2.5 Cr</option>
-                                        <option value="₹2.5 Cr - ₹5 Cr">₹2.5 Cr - ₹5 Cr</option>
-                                        <option value="₹5 Cr - ₹10 Cr">₹5 Cr - ₹10 Cr</option>
-                                        <option value="Above ₹10 Cr">Above ₹10 Cr</option>
-                                    </select>
-                                </div>
-
-                                <div class="form-group-modal full-width">
-                                    <label for="contactMessage">Message / Specific Requirements</label>
-                                    <textarea id="contactMessage" name="message" rows="4" placeholder="Mention configuration (e.g. 4BHK East facing, 300 sq.yds) or preferred visit timing..."></textarea>
-                                </div>
-                            </div>
-
-                            <div class="modal-consent">
-                                <label>
-                                    <input type="checkbox" name="consent" value="1" required checked>
-                                    <span>I agree to receive property details and updates via Phone, WhatsApp, and Email.</span>
-                                </label>
-                            </div>
-
-                            <div class="form-actions">
-                                <button type="submit" id="contactSubmitBtn" class="btn btn-gold btn-block btn-large">
-                                    <i class="fas fa-paper-plane"></i> Send Enquiry
-                                </button>
-                            </div>
-                        </form>
-
-                        <div id="contactSuccessState" class="modal-success-state" style="display:none;">
-                            <div class="success-icon"><i class="fas fa-check-circle"></i></div>
-                            <h3 class="text-gold">Enquiry Submitted!</h3>
-                            <p>Thank you for reaching out. We have assigned your enquiry to our senior property consultant.</p>
-                            <div class="ref-badge" id="contactRefCode">Reference: SV-LEAD-XXXXXX</div>
-                            <div class="success-actions" style="margin-top:1.5rem;">
-                                <a href="https://wa.me/<%= businessWhatsapp %>" target="_blank" class="btn btn-whatsapp">
-                                    <i class="fab fa-whatsapp"></i> Chat Now on WhatsApp
-                                </a>
-                            </div>
+                        <div class="contact-shared-enquiry">
+                            <ul class="contact-enquiry-benefits">
+                                <li><i class="fas fa-check-circle text-gold"></i> Property purchases, sales and interiors</li>
+                                <li><i class="fas fa-check-circle text-gold"></i> Preferred location and budget captured</li>
+                                <li><i class="fas fa-check-circle text-gold"></i> Optional site-visit date and time</li>
+                            </ul>
+                            <button type="button" class="btn btn-gold btn-block btn-large btn-header-cta">
+                                <i class="fas fa-paper-plane"></i> Start Your Enquiry
+                            </button>
+                            <p class="contact-form-note">Prefer to speak directly? Call <a href="tel:<%= businessPhone %>"><%= businessPhone %></a>.</p>
                         </div>
                     </div>
                 </div>
