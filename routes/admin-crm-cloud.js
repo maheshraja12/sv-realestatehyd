@@ -21,6 +21,19 @@ const stages=[['new','New Lead','#3b82f6'],['not_contacted','Not Contacted','#64
 const rangeDays = r => r==='today'?1:r==='7d'?7:r==='all'?36500:r==='this_month'?31:30;
 const dateLabel = r => r==='today'?'Today':r==='7d'?'7 Days':r==='all'?'All Time':r==='this_month'?'This Month':'30 Days';
 
+// Super Admin module permissions are stored in PostgreSQL, not per-instance SQLite.
+router.get('/settings',requireSuperAdmin,async(req,res)=>{
+ const p=poolFor(res);if(!p)return;
+ try{const [settingsRows,staffRows]=await Promise.all([p.query('SELECT key,value FROM settings'),p.query("SELECT id,name,email,role,last_login_at FROM users WHERE role='admin' ORDER BY id LIMIT 1")]);const settings={};settingsRows.rows.forEach(r=>settings[r.key]=r.value);const permissions={dashboard:false,properties:false,leads:true,appointments:false,interiors:false,cms:false,settings:false,crm:false,pipeline:false,customers:false,followups:false,employees:false,reports:false};Object.keys(permissions).forEach(k=>{if(k!=='leads')permissions[k]=['1','true'].includes(settings['admin_perm_'+k]);});res.render('admin/settings',{title:'Settings & Permissions — SV Real Estates Admin',settings,message:req.query.msg||null,error:req.query.err||null,staffUser:staffRows.rows[0]||null,adminPermissions:permissions,postgresConfigured:true,unreadNotifications:0});}
+ catch(e){console.error('[CRM SETTINGS PAGE]',e.message);res.status(500).send('Could not load persistent settings.');}
+});
+router.post('/settings/permissions',requireSuperAdmin,async(req,res)=>{
+ const p=poolFor(res);if(!p)return;
+ const keys=['dashboard','properties','appointments','interiors','cms','settings','crm','pipeline','customers','followups','employees','reports'];
+ try{await tx(p,async db=>{for(const key of keys){await db.query('INSERT INTO settings(key,value,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()',['admin_perm_'+key,req.body['perm_'+key]?'1':'0']);}await db.query("INSERT INTO settings(key,value,updated_at) VALUES('admin_perm_leads','1',NOW()) ON CONFLICT(key) DO UPDATE SET value='1',updated_at=NOW()");await db.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'update','permissions','admin', 'Updated Normal Admin module permissions',$3)",[req.session.userId,req.session.userName||'Super Admin',req.ip||null]);});res.redirect('/admin/settings?msg=Permissions+saved+successfully');}
+ catch(e){console.error('[CRM SETTINGS SAVE]',e.message);res.redirect('/admin/settings?err=Failed+to+save+permissions');}
+});
+
 router.get('/crm', (req,res,next)=>gate(req,res,next,'crm',false),async(req,res)=>{
  const p=poolFor(res);if(!p)return;
  try{
