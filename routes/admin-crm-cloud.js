@@ -35,20 +35,20 @@ router.post('/settings/permissions',requireSuperAdmin,async(req,res)=>{
  catch(e){console.error('[CRM SETTINGS SAVE]',e.message);res.redirect('/admin/settings?err=Failed+to+save+permissions');}
 });
 
-router.get('/crm', (req,res,next)=>gate(req,res,next,'crm',false),async(req,res)=>{
+router.get('/crm', (req,res,next)=>gate(req,res,next,'crm',true),async(req,res)=>{
  const p=poolFor(res);if(!p)return;
  try{
-  const days=rangeDays(req.query.range||'30d'),range=req.query.range||'30d';
+  const days=rangeDays(req.query.range||'30d'),range=req.query.range||'30d',agentId=agent(req)?req.session.userId:null;
   const [stats,stageRows,tasks,activities]=await Promise.all([
-   p.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status='converted')::int AS converted,COALESCE(SUM(estimated_budget_val) FILTER(WHERE status NOT IN ('converted','lost','spam')),0)::numeric AS pipeline_value FROM leads WHERE created_at>=NOW()-($1::text||' days')::interval",[days]),
-   p.query('SELECT status,COUNT(*)::int AS count FROM leads GROUP BY status'),
-   p.query("SELECT t.*,l.customer_name,l.phone FROM follow_up_tasks t LEFT JOIN leads l ON l.id=t.lead_id WHERE t.status='pending' ORDER BY t.scheduled_at ASC LIMIT 6"),
-   p.query('SELECT * FROM lead_activities ORDER BY created_at DESC LIMIT 6')
+   p.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status='converted')::int AS converted,COALESCE(SUM(estimated_budget_val) FILTER(WHERE status NOT IN ('converted','lost','spam')),0)::numeric AS pipeline_value FROM leads WHERE created_at>=NOW()-($1::text||' days')::interval AND ($2::bigint IS NULL OR assigned_to=$2 OR assigned_agent_id=$2)",[days,agentId]),
+   p.query("SELECT status,COUNT(*)::int AS count FROM leads WHERE ($1::bigint IS NULL OR assigned_to=$1 OR assigned_agent_id=$1) GROUP BY status",[agentId]),
+   p.query("SELECT t.*,l.customer_name,l.phone FROM follow_up_tasks t LEFT JOIN leads l ON l.id=t.lead_id WHERE t.status='pending' AND ($1::bigint IS NULL OR t.assigned_to=$1 OR l.assigned_to=$1 OR l.assigned_agent_id=$1) ORDER BY t.scheduled_at ASC LIMIT 6",[agentId]),
+   p.query("SELECT a.* FROM lead_activities a WHERE ($1::bigint IS NULL OR a.user_id=$1 OR a.lead_id IN(SELECT id FROM leads WHERE assigned_to=$1 OR assigned_agent_id=$1)) ORDER BY a.created_at DESC LIMIT 6",[agentId])
   ]);
   const s=stats.rows[0]||{},stagesOut=stages.map(x=>({id:x[0],name:x[1],color:x[2],count:(stageRows.rows.find(y=>y.status===x[0])||{}).count||0}));
-  const visits=await p.query("SELECT COUNT(*)::int AS c FROM appointments WHERE status IN ('requested','confirmed')");
-  const overdue=await p.query("SELECT COUNT(*)::int AS c FROM follow_up_tasks WHERE scheduled_at<NOW() AND status='pending'");
-  const today=await p.query("SELECT COUNT(*)::int AS c FROM follow_up_tasks WHERE scheduled_at::date=CURRENT_DATE AND status='pending'");
+  const visits=await p.query("SELECT COUNT(*)::int AS c FROM appointments a LEFT JOIN leads l ON l.id=a.lead_id WHERE a.status IN ('requested','confirmed') AND ($1::bigint IS NULL OR a.assigned_agent_id=$1 OR l.assigned_to=$1 OR l.assigned_agent_id=$1)",[agentId]);
+  const overdue=await p.query("SELECT COUNT(*)::int AS c FROM follow_up_tasks t LEFT JOIN leads l ON l.id=t.lead_id WHERE t.scheduled_at<NOW() AND t.status='pending' AND ($1::bigint IS NULL OR t.assigned_to=$1 OR l.assigned_to=$1 OR l.assigned_agent_id=$1)",[agentId]);
+  const today=await p.query("SELECT COUNT(*)::int AS c FROM follow_up_tasks t LEFT JOIN leads l ON l.id=t.lead_id WHERE t.scheduled_at::date=CURRENT_DATE AND t.status='pending' AND ($1::bigint IS NULL OR t.assigned_to=$1 OR l.assigned_to=$1 OR l.assigned_agent_id=$1)",[agentId]);
   res.render('admin/crm-overview',{title:'CRM Overview — SV Real Estates Admin',range,rangeName:dateLabel(range),kpis:{totalLeads:s.total||0,pipelineValue:Number(s.pipeline_value||0),overdueFollowups:overdue.rows[0].c,todayFollowups:today.rows[0].c,siteVisits:visits.rows[0].c,conversionRate:s.total?((s.converted/s.total)*100).toFixed(1):0},stages:stagesOut,pendingTasks:tasks.rows,recentActivities:activities.rows});
  }catch(e){console.error('[CRM PAGE OVERVIEW]',e.message);res.status(500).send('Could not load CRM overview.');}
 });
