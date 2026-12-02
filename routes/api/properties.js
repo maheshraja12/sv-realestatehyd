@@ -4,7 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
-const { requireAuth, auditLog, notifyAllAdmins } = require('../../middleware/auth');
+const { requireAdmin, requirePermission, auditLog, notifyAllAdmins } = require('../../middleware/auth');
 const { sanitizeObject, validatePropertyData } = require('../../middleware/validation');
 const { upload } = require('../../middleware/upload');
 const { v4: uuidv4 } = require('uuid');
@@ -119,7 +119,7 @@ router.get('/public/:id', async (req, res) => {
 // ── Admin Endpoints (Protected) ──────────────────────────
 
 // POST /api/properties — Create property
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAdmin, requirePermission('properties'), async (req, res) => {
     try {
         const db = getDb();
         const data = sanitizeObject(req.body);
@@ -207,7 +207,7 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 // PUT /api/properties/:id — Update property
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAdmin, requirePermission('properties'), async (req, res) => {
     try {
         if (process.env.VERCEL) {
             if (!cloudLeadsConfigured()) return res.status(503).json({ error: 'Production properties database is not configured.' });
@@ -304,7 +304,7 @@ router.put('/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/properties/:id/images — Upload images (files or URLs)
-router.post('/:id/images', requireAuth, upload.array('images', 20), async (req, res) => {
+router.post('/:id/images', requireAdmin, requirePermission('properties'), upload.array('images', 20), async (req, res) => {
     try {
         const urlList = [];
         if (req.body && req.body.image_url) {
@@ -385,7 +385,7 @@ router.post('/:id/images', requireAuth, upload.array('images', 20), async (req, 
 });
 
 // PUT /api/properties/:id/images/:imageId/cover — Set cover image
-router.patch('/:id/images/:imageId/cover', requireAuth, async (req, res) => {
+router.patch('/:id/images/:imageId/cover', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         const result = await setCloudPropertyCoverImage(req.params.id, req.params.imageId);
         if (!result.success) return res.status(502).json({ error: result.error || 'Could not set cover image.' });
@@ -398,7 +398,7 @@ router.patch('/:id/images/:imageId/cover', requireAuth, async (req, res) => {
 });
 
 // DELETE /api/properties/:id/images/:imageId — Delete image
-router.delete('/:id/images/:imageId', requireAuth, async (req, res) => {
+router.delete('/:id/images/:imageId', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         const result = await deleteCloudPropertyImage(req.params.id, req.params.imageId);
         if (!result.success) return res.status(502).json({ error: result.error || 'Could not delete property image.' });
@@ -434,7 +434,7 @@ router.delete('/:id/images/:imageId', requireAuth, async (req, res) => {
 });
 
 // PUT /api/properties/:id/images/reorder — Reorder images
-router.put('/:id/images/reorder', requireAuth, (req, res) => {
+router.put('/:id/images/reorder', requireAdmin, requirePermission('properties'), (req, res) => {
     const db = getDb();
     const { order } = req.body; // Array of image IDs in new order
     if (!Array.isArray(order)) return res.status(400).json({ error: 'Invalid order data' });
@@ -448,7 +448,7 @@ router.put('/:id/images/reorder', requireAuth, (req, res) => {
 });
 
 // PATCH /api/properties/:id/publish — Publish
-router.patch('/:id/publish', requireAuth, async (req, res) => {
+router.patch('/:id/publish', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         if (!cloudLeadsConfigured()) return res.status(503).json({ error: 'Production properties database is not configured.' });
         const result = await setCloudPropertyStatus(req.params.id, 'publish');
@@ -462,7 +462,7 @@ router.patch('/:id/publish', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/properties/:id/unpublish — Unpublish
-router.patch('/:id/unpublish', requireAuth, async (req, res) => {
+router.patch('/:id/unpublish', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         if (!cloudLeadsConfigured()) return res.status(503).json({ error: 'Production properties database is not configured.' });
         const result = await setCloudPropertyStatus(req.params.id, 'unpublish');
@@ -476,7 +476,7 @@ router.patch('/:id/unpublish', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/properties/:id/archive — Archive
-router.patch('/:id/archive', requireAuth, async (req, res) => {
+router.patch('/:id/archive', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         if (!cloudLeadsConfigured()) return res.status(503).json({ error: 'Production properties database is not configured.' });
         const result = await setCloudPropertyStatus(req.params.id, 'archive');
@@ -490,7 +490,7 @@ router.patch('/:id/archive', requireAuth, async (req, res) => {
 });
 
 // POST /api/properties/:id/duplicate — Duplicate
-router.post('/:id/duplicate', requireAuth, (req, res) => {
+router.post('/:id/duplicate', requireAdmin, requirePermission('properties'), (req, res) => {
     const db = getDb();
     const original = db.prepare('SELECT * FROM properties WHERE id = ?').get(req.params.id);
     if (!original) return res.status(404).json({ error: 'Property not found' });
@@ -523,7 +523,7 @@ router.post('/:id/duplicate', requireAuth, (req, res) => {
 });
 
 // DELETE /api/properties/:id — Delete
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAdmin, requirePermission('properties'), async (req, res) => {
     if (process.env.VERCEL) {
         const result = await deleteCloudProperty(req.params.id);
         if (!result.success) return res.status(502).json({ error: result.error || 'Could not delete property.' });
