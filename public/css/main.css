@@ -3458,3 +3458,41 @@ html[data-theme="dark"] .hero-search-card .search-field label{color:#f1f4f8}html
 html[data-theme="dark"] .hero-quick-tags a{color:#f8df9a;background:rgba(8,10,14,.32);border-color:rgba(255,255,255,.28)}
 @media(max-width:768px){.hero-section{min-height:auto;padding:88px 0 48px}.hero-section::before{background-position:61% center;transform:scale(1.045);animation:none;transition:none}.hero-section::after{background:linear-gradient(180deg,rgba(5,8,13,.38) 0%,rgba(5,8,13,.48) 42%,rgba(5,8,13,.82) 100%)}.hero-intro-grid{margin-bottom:26px}.hero-search-card{margin-bottom:28px;border-radius:18px;background:rgba(245,248,252,.66);-webkit-backdrop-filter:blur(9px) saturate(140%);backdrop-filter:blur(9px) saturate(140%);transform:none}.hero-stats-row{gap:16px}}
 @media(prefers-reduced-motion:reduce){.hero-section::before{transition:none;animation:none;transform:none}.hero-search-card,.hero-quick-tags a{transition:none}}
+
+
+/* Cinematic hero performance refinement */
+.hero-section::before {
+  background-image: url("https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1600&q=74");
+  background-size: cover;
+  background-position: center 54%;
+  transform: translate3d(var(--hero-shift-x,0),var(--hero-shift-y,0),0) scale(1.045);
+  animation: heroCameraDrift 34s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes heroCameraDrift {
+  from { transform: translate3d(var(--hero-shift-x,0),var(--hero-shift-y,0),0) scale(1.045); }
+  to { transform: translate3d(var(--hero-shift-x,0),calc(var(--hero-shift-y,0) - 5px),0) scale(1.075); }
+}
+.hero-search-card {
+  transition: transform .32s cubic-bezier(.2,.7,.2,1), background-color .32s ease, border-color .32s ease;
+}
+.hero-quick-tags a { transition: transform .24s ease, background-color .24s ease; }
+.hero-section .animate-fade-up, .hero-section .animate-fade-down {
+  animation-duration: .72s;
+  animation-timing-function: cubic-bezier(.2,.75,.25,1);
+}
+@media (max-width: 768px) {
+  .hero-section::before {
+    background-image: url("https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=68");
+    background-position: 61% center;
+    animation: none;
+    transform: scale(1.035);
+    will-change: auto;
+  }
+  .hero-search-card { -webkit-backdrop-filter: blur(8px) saturate(135%); backdrop-filter: blur(8px) saturate(135%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-section::before { animation: none !important; transform: none !important; will-change: auto; }
+  .hero-section .animate-fade-up, .hero-section .animate-fade-down { animation: none !important; }
+  .hero-search-card, .hero-quick-tags a { transition: none !important; }
+}
