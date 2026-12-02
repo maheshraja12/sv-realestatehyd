@@ -662,6 +662,9 @@ router.get('/:id', requireAuth, async (req, res) => {
             const pgResult = await getPgLeadById(req.params.id);
             if (pgResult.success && pgResult.data) {
                 const e = pgResult.data;
+                if (req.session.userRole === 'agent' && Number(e.assigned_to || e.assigned_agent_id || 0) !== Number(req.session.userId)) {
+                    return res.status(403).json({ error: 'You can only access leads assigned to you.' });
+                }
                 lead = {
                     id: e.id,
                     lead_code: e.lead_code || `SV-LEAD-${String(e.id).padStart(5, '0')}`,
@@ -680,10 +683,19 @@ router.get('/:id', requireAuth, async (req, res) => {
                     created_at: e.created_at,
                     source: e.source || 'website',
                     message: e.message || `Requirement: ${e.property_requirement}`,
+                    assigned_to: e.assigned_to,
+                    assigned_agent_id: e.assigned_agent_id,
                     property_title: null,
                     agent_name: 'Unassigned'
                 };
-                return res.json({ lead, notes: [], statusHistory: [] });
+                let notes = [], statusHistory = [];
+                const pool = getPgPool();
+                if (pool) {
+                    const activityRows = await pool.query('SELECT a.*, u.name AS staff_name FROM lead_activities a LEFT JOIN users u ON u.id=a.user_id WHERE a.lead_id=$1 ORDER BY a.created_at DESC LIMIT 100', [e.id]);
+                    notes = activityRows.rows.filter(a => a.activity_type !== 'status_change').map(a => ({ id:a.id, note:a.notes || a.title, note_type:a.activity_type, user_name:a.staff_name || a.user_name, created_at:a.created_at }));
+                    statusHistory = activityRows.rows.filter(a => a.activity_type === 'status_change').map(a => ({ old_status:a.metadata?.old_status || '', new_status:a.metadata?.new_status || a.title, changed_by_name:a.staff_name || a.user_name, created_at:a.created_at }));
+                }
+                return res.json({ lead, notes, statusHistory });
             }
         } catch (pgErr) {
             console.error('Error fetching lead detail from PostgreSQL in API:', pgErr);
@@ -774,6 +786,9 @@ const handleStatusUpdate = async (req, res) => {
     }
 
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) {
+        return res.status(403).json({ error: 'You can only update leads assigned to you.' });
+    }
 
     // Update SQLite if table exists
     try {
