@@ -481,7 +481,7 @@ router.post('/', requireAuth, async (req, res) => {
 
 // GET /api/leads — List leads (admin)
 router.get('/', requireAuth, async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 25;
     const offset = (page - 1) * limit;
@@ -692,7 +692,7 @@ router.get('/export/csv', requireAuth, async (req, res) => {
 
 // GET /api/leads/:id — Lead detail (admin)
 router.get('/:id', requireAuth, async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     let lead = null;
 
     if (isPostgresConfigured()) {
@@ -739,6 +739,8 @@ router.get('/:id', requireAuth, async (req, res) => {
             console.error('Error fetching lead detail from PostgreSQL in API:', pgErr);
         }
     }
+
+    if (process.env.VERCEL) return res.status(404).json({ error: 'Lead not found in the persistent database.' });
 
     if (isMySqlConfigured()) {
         try {
@@ -797,7 +799,7 @@ router.get('/:id', requireAuth, async (req, res) => {
 
 // PATCH or PUT /api/leads/:id/status — Update lead status
 const handleStatusUpdate = async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     const { status } = req.body;
     const validStatuses = [
         'new', 'not_contacted', 'contacted', 'qualified', 'interested',
