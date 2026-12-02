@@ -331,6 +331,7 @@ router.post('/public', async (req, res) => {
 
 // POST /api/leads — Create new lead manually (admin/crm)
 router.post('/', requireAuth, async (req, res) => {
+    if (!['admin','superadmin'].includes(String(req.session.userRole || '').toLowerCase())) return res.status(403).json({ error: 'Only administrators can create leads.' });
     try {
         const db = getDb();
         const data = sanitizeObject(req.body);
@@ -839,24 +840,42 @@ router.put('/:id/status', requireAuth, handleStatusUpdate);
 
 // PATCH /api/leads/:id/assign — Assign agent
 router.patch('/:id/assign', requireAuth, async (req, res) => {
-    const db = getDb();
+    if (!['admin','superadmin'].includes(String(req.session.userRole || '').toLowerCase())) {
+        return res.status(403).json({ error: 'Only administrators can assign leads.' });
+    }
     const { agent_id } = req.body;
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const targetAgentId = agent_id ? Number(agent_id) : null;
+            if (targetAgentId) {
+                const agentRow = await pool.query("SELECT id,name FROM users WHERE id=$1 AND role='agent' AND is_active=1", [targetAgentId]);
+                if (!agentRow.rows.length) return res.status(400).json({ error: 'Choose an active agent account.' });
+            }
+            const updated = await pool.query('UPDATE leads SET assigned_agent_id=$1,assigned_to=$1,updated_at=NOW() WHERE id=$2 RETURNING id,customer_name', [targetAgentId, leadId]);
+            if (!updated.rows.length) return res.status(404).json({ error: 'Lead not found.' });
+            const agentName = targetAgentId ? (await pool.query('SELECT name FROM users WHERE id=$1',[targetAgentId])).rows[0]?.name : 'Unassigned';
+            await pool.query("INSERT INTO lead_activities(lead_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,'assignment',$4,$5)", [leadId,req.session.userId,req.session.userName||'Admin',targetAgentId?'Lead assigned':'Lead unassigned',agentName]);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'assign_agent','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Admin',String(leadId),'Assigned to '+agentName,req.ip||null]);
+            return res.json({ message: 'Agent assigned' });
+        } catch (err) {
+            console.error('[API LEAD ASSIGN]',err.message);
+            return res.status(500).json({ error: 'Could not assign lead.' });
+        }
+    }
+    const db = getDb();
     db.prepare("UPDATE leads SET assigned_agent_id = ?, updated_at = datetime('now') WHERE id = ?").run(agent_id || null, req.params.id);
-    
     if (isPostgresConfigured()) {
         try {
             const { updateLead } = require('../../database/postgres');
             await updateLead(req.params.id, { assigned_agent_id: agent_id || null, assigned_to: agent_id || null });
         } catch (e) {}
     }
-
     const agentName = agent_id ? db.prepare('SELECT name FROM users WHERE id = ?').get(agent_id)?.name : 'Unassigned';
-    db.prepare(`
-        INSERT INTO lead_notes (lead_id, user_id, note, note_type)
-        VALUES (?, ?, ?, 'system')
-    `).run(req.params.id, req.session.userId, `Assigned to ${agentName}`);
-
-    auditLog(db, req.session.userId, req.session.userName, 'assign_agent', 'lead', req.params.id, `Assigned to ${agentName}`, req.ip);
+    db.prepare("INSERT INTO lead_notes (lead_id, user_id, note, note_type) VALUES (?, ?, ?, 'system')").run(req.params.id, req.session.userId, 'Assigned to ' + agentName);
+    auditLog(db, req.session.userId, req.session.userName, 'assign_agent', 'lead', req.params.id, 'Assigned to ' + agentName, req.ip);
     res.json({ message: 'Agent assigned' });
 });
 
