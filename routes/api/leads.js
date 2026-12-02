@@ -25,7 +25,8 @@ const {
     insertLead: insertPgLead, 
     fetchLeads: fetchPgLeads, 
     getLeadById: getPgLeadById, 
-    updateLeadStatus: updatePgLeadStatus 
+    updateLeadStatus: updatePgLeadStatus,
+    getPgPool 
 } = require('../../database/postgres');
 
 // Generate unique lead code
@@ -462,45 +463,33 @@ router.get('/', requireAuth, async (req, res) => {
     // Production reads always come from the same persistent Supabase database used by public submissions.
     // Return an empty list as a valid result; never silently replace it with instance-local SQLite.
     if (process.env.VERCEL) {
-        if (!cloudLeadsConfigured()) {
-            return res.status(503).json({ error: 'Production enquiry database is not configured.' });
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent enquiry database is unavailable.' });
+        const args = [];
+        let where = 'TRUE';
+        if (req.session.userRole === 'agent') {
+            args.push(req.session.userId);
+            where += ' AND (l.assigned_to = $' + args.length + ' OR l.assigned_agent_id = $' + args.length + ')';
         }
-        const cloudResult = await listCloudLeads({
-            status: req.query.status,
-            search: req.query.search,
-            category: req.query.category,
-            limit,
-            offset
-        });
-        if (!cloudResult.success) {
-            return res.status(502).json({ error: cloudResult.error || 'Unable to load enquiries from the production database.' });
+        if (req.query.status) { args.push(req.query.status); where += ' AND l.status = $' + args.length; }
+        if (req.query.category) { args.push(req.query.category); where += ' AND l.property_category = $' + args.length; }
+        if (req.query.search) {
+            args.push('%' + String(req.query.search).slice(0, 100) + '%');
+            where += ' AND (l.customer_name ILIKE $' + args.length + ' OR l.phone ILIKE $' + args.length + ' OR l.email ILIKE $' + args.length + ' OR l.lead_code ILIKE $' + args.length + ')';
         }
-        const leads = (cloudResult.data || []).map(e => ({
-            id: e.id,
-            lead_code: e.lead_code || `SV-LEAD-${String(e.id).padStart(5, '0')}`,
-            full_name: e.full_name || e.customer_name,
-            customer_name: e.customer_name || e.full_name,
-            phone_number: e.phone_number || e.phone,
-            phone: e.phone || e.phone_number,
-            email: e.email,
-            appointment_date: e.appointment_date,
-            appointment_time: e.appointment_time,
-            property_requirement: e.property_requirement,
-            property_category: e.property_category || e.property_requirement,
-            budget: e.budget,
-            preferred_location: e.preferred_location,
-            message: e.message,
-            status: (e.status || 'new').toLowerCase(),
-            created_at: e.created_at,
-            property_title: null,
-            agent_name: 'Unassigned'
-        }));
-        return res.json({
-            leads,
-            total: Number(cloudResult.count || 0),
-            page,
-            totalPages: Math.ceil(Number(cloudResult.count || 0) / limit)
-        });
+        try {
+            const totalResult = await pool.query('SELECT COUNT(*)::int AS count FROM leads l WHERE ' + where, args);
+            const total = totalResult.rows[0].count;
+            const listArgs = args.concat([limit, offset]);
+            const rows = await pool.query(
+                'SELECT l.*, p.title AS property_title, p.property_code, u.name AS agent_name FROM leads l LEFT JOIN properties p ON p.id=l.property_id LEFT JOIN users u ON u.id=COALESCE(l.assigned_to,l.assigned_agent_id) WHERE ' + where + ' ORDER BY l.created_at DESC LIMIT $' + (args.length + 1) + ' OFFSET $' + (args.length + 2),
+                listArgs
+            );
+            return res.json({ leads: rows.rows, total, page, totalPages: Math.ceil(total / limit) || 1 });
+        } catch (cloudError) {
+            console.error('[API LEADS] Persistent listing failed:', cloudError.message);
+            return res.status(502).json({ error: 'Unable to load leads from the persistent database.' });
+        }
     }
 
     // Check PostgreSQL / Supabase cloud first
