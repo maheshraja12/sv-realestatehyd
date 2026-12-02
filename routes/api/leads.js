@@ -692,6 +692,7 @@ router.get('/export/csv', requireAuth, async (req, res) => {
 
 // GET /api/leads/:id — Lead detail (admin)
 router.get('/:id', requireAuth, async (req, res) => {
+    if (process.env.VERCEL && !isPostgresConfigured()) return res.status(503).json({ error: 'Persistent database unavailable.' });
     const db = process.env.VERCEL ? null : getDb();
     let lead = null;
 
