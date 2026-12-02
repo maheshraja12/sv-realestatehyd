@@ -204,7 +204,7 @@ router.get('/leads/:id', async (req, res) => {
             [id]
         );
         const lead = result.rows[0];
-        if (!lead || (isAgent(req) && Number(lead.assigned_to || lead.assigned_agent_id) !== Number(req.session.userId))) {
+        if (!lead || (isAgent(req) && Number(lead.assigned_to) !== Number(req.session.userId) && Number(lead.assigned_agent_id) !== Number(req.session.userId))) {
             return res.redirect('/admin/leads');
         }
         const [activityResult, appointmentResult, agentResult] = await Promise.all([
