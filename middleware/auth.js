@@ -2,36 +2,24 @@
  * Authentication & Authorization Middleware
  */
 
-function getAdminPermissions(db) {
-    const perms = {
-        dashboard: true,
-        properties: true,
+function getAdminPermissions() {
+    // Normal admin and agent accounts must never inherit elevated permissions
+    // from database settings. Only Super Admin receives full website/CRM control.
+    return {
+        dashboard: false,
+        properties: false,
         leads: true,
-        appointments: true,
-        interiors: true,
+        appointments: false,
+        interiors: false,
         cms: false,
         settings: false,
-        crm: true,
-        pipeline: true,
-        customers: true,
-        followups: true,
+        crm: false,
+        pipeline: false,
+        customers: false,
+        followups: false,
         employees: false,
-        reports: true
+        reports: false
     };
-    try {
-        if (db && typeof db.prepare === 'function') {
-            const rows = db.prepare("SELECT key, value FROM settings WHERE key LIKE 'admin_perm_%'").all();
-            rows.forEach(r => {
-                const feature = r.key.replace('admin_perm_', '');
-                if (feature !== 'leads') {
-                    perms[feature] = (r.value === '1' || r.value === 'true');
-                }
-            });
-        }
-    } catch (e) {}
-    // Leads & enquiries is the foundational permission and is ALWAYS guaranteed true
-    perms.leads = true;
-    return perms;
 }
 
 function requireAuth(req, res, next) {
@@ -60,9 +48,9 @@ function requireSuperAdmin(req, res, next) {
     if (req.session && req.session.userId && req.session.userRole === 'superadmin') {
         return next();
     }
-    const isApi = req.xhr || 
-        (req.originalUrl && req.originalUrl.startsWith('/api/')) || 
-        (req.baseUrl && req.baseUrl.startsWith('/api/')) || 
+    const isApi = req.xhr ||
+        (req.originalUrl && req.originalUrl.startsWith('/api/')) ||
+        (req.baseUrl && req.baseUrl.startsWith('/api/')) ||
         req.path.startsWith('/api/');
     if (isApi) {
         return res.status(403).json({ error: 'Super Admin access required' });
@@ -70,11 +58,6 @@ function requireSuperAdmin(req, res, next) {
     if (!req.session || !req.session.userId) {
         return res.redirect('/admin/login');
     }
-    const cleanUrl = (req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '');
-    if (cleanUrl === '/admin/leads') {
-        return next();
-    }
-    // Normal admin is redirected safely to their allowed area
     return res.redirect('/admin/leads');
 }
 
@@ -105,25 +88,21 @@ function requirePermission(feature) {
         if (!req.session || !req.session.userId) {
             return requireAuth(req, res, next);
         }
-        // Superadmin and leads access are always permitted
-        if (req.session.userRole === 'superadmin' || feature === 'leads') {
+        if (req.session.userRole === 'superadmin') {
             return next();
         }
-        const { getDb } = require('../database/db');
-        const perms = res.locals.userPermissions || getAdminPermissions(getDb());
-        if (perms[feature]) {
+        // Normal Admin and Agent accounts are restricted to the leads area only.
+        const role = String(req.session.userRole || '').toLowerCase();
+        const leadViewerRoles = ['admin', 'agent', 'sales_executive', 'sales_manager', 'receptionist'];
+        if (feature === 'leads' && leadViewerRoles.includes(role)) {
             return next();
         }
-        const isApi = req.xhr || 
-            (req.originalUrl && req.originalUrl.startsWith('/api/')) || 
-            (req.baseUrl && req.baseUrl.startsWith('/api/')) || 
+        const isApi = req.xhr ||
+            (req.originalUrl && req.originalUrl.startsWith('/api/')) ||
+            (req.baseUrl && req.baseUrl.startsWith('/api/')) ||
             req.path.startsWith('/api/');
         if (isApi) {
-            return res.status(403).json({ error: `Access denied: ${feature} is restricted by Super Admin.` });
-        }
-        const cleanUrl = (req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '');
-        if (cleanUrl === '/admin/leads') {
-            return next(); // Never loop redirect to /admin/leads from /admin/leads!
+            return res.status(403).json({ error: `Access denied: ${feature} is restricted to Super Admin.` });
         }
         return res.redirect('/admin/leads');
     };
