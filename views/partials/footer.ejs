@@ -107,7 +107,7 @@
                         <i class="fab fa-whatsapp text-whatsapp"></i>
                         <div>
                             <span>WhatsApp Assistance</span>
-                            <a href="https://wa.me/<%= businessWhatsapp %>" target="_blank">+91 <%= businessWhatsapp %>
+                            <a href="https://wa.me/<%= businessWhatsapp %>" target="_blank">+91 <%= String(businessWhatsapp).replace(/\D/g, '').slice(-10) %>
                             </a>
                         </div>
                     </li>
