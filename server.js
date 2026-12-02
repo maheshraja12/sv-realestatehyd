@@ -214,9 +214,9 @@ app.use((req, res, next) => {
 
     res.locals.businessName = dbSettings.business_name || process.env.BUSINESS_NAME || 'Sri Venkateswara Real Estates & Building Materials';
     res.locals.businessTagline = dbSettings.tagline || process.env.BUSINESS_TAGLINE || 'Luxury Properties, Gated Communities & Building Construction';
-    res.locals.businessPhone = dbSettings.phone || process.env.BUSINESS_PHONE || '+91 9346423434';
+    res.locals.businessPhone = dbSettings.business_phone || dbSettings.phone || process.env.BUSINESS_PHONE || '+91 9390230040';
     res.locals.businessEmail = dbSettings.email || process.env.BUSINESS_EMAIL || 'svsrivenkateswara99@gmail.com';
-    res.locals.businessWhatsapp = dbSettings.whatsapp || process.env.BUSINESS_WHATSAPP || '919346423434';
+    res.locals.businessWhatsapp = dbSettings.business_whatsapp || dbSettings.whatsapp || process.env.BUSINESS_WHATSAPP || '919390230040';
     res.locals.businessAddress = dbSettings.address || process.env.BUSINESS_ADDRESS || '# MIG-2/183, 9th Phase, KPHB Colony, Kukatpally, Hyderabad - 500085';
     res.locals.businessInstagram = dbSettings.instagram || process.env.BUSINESS_INSTAGRAM || 'https://instagram.com/sv.realestatehyd?cplk=MWtva2tubm11NDB0Ng%3D%3D&utm_source=qr';
     res.locals.heroTitle = dbSettings.hero_title || '';
