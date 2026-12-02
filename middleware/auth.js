@@ -4,19 +4,19 @@
 
 function getAdminPermissions(db) {
     const perms = {
-        dashboard: true,
-        properties: true,
+        dashboard: false,
+        properties: false,
         leads: true,
-        appointments: true,
-        interiors: true,
+        appointments: false,
+        interiors: false,
         cms: false,
         settings: false,
-        crm: true,
-        pipeline: true,
-        customers: true,
-        followups: true,
+        crm: false,
+        pipeline: false,
+        customers: false,
+        followups: false,
         employees: false,
-        reports: true
+        reports: false
     };
     try {
         if (db && typeof db.prepare === 'function') {
@@ -129,7 +129,7 @@ function requirePermission(feature) {
     };
 }
 
-function loadUser(req, res, next) {
+async function loadUser(req, res, next) {
     if (req.session && req.session.userId) {
         const isSuperAdmin = req.session.userRole === 'superadmin';
         res.locals.currentUser = {
@@ -157,7 +157,26 @@ function loadUser(req, res, next) {
             };
         } else {
             const { getDb } = require('../database/db');
-            res.locals.userPermissions = getAdminPermissions(getDb());
+            const permissions = getAdminPermissions(getDb());
+            // Production permissions must come from the persistent settings table,
+            // not Vercel's per-instance SQLite database.
+            try {
+                const { getPgPool } = require('../database/postgres');
+                const pool = getPgPool();
+                if (pool) {
+                    const { rows } = await pool.query("SELECT key, value FROM settings WHERE key LIKE 'admin_perm_%'");
+                    rows.forEach(row => {
+                        const feature = row.key.replace('admin_perm_', '');
+                        if (feature !== 'leads' && Object.prototype.hasOwnProperty.call(permissions, feature)) {
+                            permissions[feature] = row.value === '1' || row.value === 'true';
+                        }
+                    });
+                }
+            } catch (permissionError) {
+                console.error('[AUTH] Persistent permission lookup failed:', permissionError.message);
+            }
+            permissions.leads = true;
+            res.locals.userPermissions = permissions;
         }
     } else {
         res.locals.currentUser = null;
