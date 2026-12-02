@@ -176,6 +176,12 @@ async function loadUser(req, res, next) {
                 console.error('[AUTH] Persistent permission lookup failed:', permissionError.message);
             }
             permissions.leads = true;
+            if (req.session.userRole === 'agent') {
+                permissions.crm = true;
+                permissions.pipeline = true;
+                permissions.customers = true;
+                permissions.followups = true;
+            }
             res.locals.userPermissions = permissions;
         }
     } else {
