@@ -17,6 +17,7 @@ async function gate(req,res,next,feature,agentAllowed){
  try{const r=await p.query('SELECT value FROM settings WHERE key=$1',['admin_perm_'+feature]);if(['1','true'].includes(r.rows[0]?.value))return next();return res.redirect('/admin/leads');}
  catch(e){console.error('[CRM PAGE PERMISSION]',e.message);res.status(503).send('Could not verify CRM permissions.');}
 }
+async function tx(pool,fn){const c=await pool.connect();try{await c.query('BEGIN');const value=await fn(c);await c.query('COMMIT');return value;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 const stages=[['new','New Lead','#3b82f6'],['not_contacted','Not Contacted','#64748b'],['contacted','Contacted','#0ea5e9'],['qualified','Qualified','#8b5cf6'],['interested','Interested','#ec4899'],['site_visit_scheduled','Site Visit Scheduled','#f59e0b'],['site_visit_completed','Site Visit Completed','#10b981'],['negotiation','Negotiation','#f97316'],['booking_in_progress','Booking in Progress','#d97706'],['converted','Converted','#059669'],['lost','Lost','#ef4444'],['spam','Invalid / Spam','#6b7280']];
 const rangeDays = r => r==='today'?1:r==='7d'?7:r==='all'?36500:r==='this_month'?31:30;
 const dateLabel = r => r==='today'?'Today':r==='7d'?'7 Days':r==='all'?'All Time':r==='this_month'?'This Month':'30 Days';
