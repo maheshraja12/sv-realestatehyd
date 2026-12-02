@@ -12,6 +12,7 @@
     <!-- FontAwesome -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <!-- Stylesheets -->
+    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&amp;fit=crop&amp;w=1600&amp;q=74" fetchpriority="high">
     <link rel="stylesheet" href="/css/main.css">
 </head>
 <body class="site-body">
@@ -474,7 +475,35 @@
     <script src="/js/main.js"></script>
 
 <script>
-(() => { const hero=document.querySelector('.hero-section'); if(!hero) return; const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; if(!reduced){hero.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=hero.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5;const y=(e.clientY-r.top)/r.height-.5;hero.style.setProperty('--hero-shift-x',(x*-18).toFixed(1)+'px');hero.style.setProperty('--hero-shift-y',(y*-12).toFixed(1)+'px');hero.style.setProperty('--hero-card-tilt-x',(x*1.6).toFixed(2)+'deg');hero.style.setProperty('--hero-card-tilt-y',(y*-1.2).toFixed(2)+'deg')});hero.addEventListener('pointerleave',()=>{hero.style.setProperty('--hero-shift-x','0px');hero.style.setProperty('--hero-shift-y','0px');hero.style.setProperty('--hero-card-tilt-x','0deg');hero.style.setProperty('--hero-card-tilt-y','0deg')})}hero.addEventListener('click',e=>{if(e.target.closest('a,button,input,select,textarea,label'))return;hero.classList.add('is-hero-pressed');window.setTimeout(()=>hero.classList.remove('is-hero-pressed'),420)})})();
+(() => {
+  const hero = document.querySelector('.hero-section');
+  if (!hero || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!finePointer) return;
+
+  let raf = 0, x = 0, y = 0, currentX = 0, currentY = 0;
+  const animate = () => {
+    currentX += (x - currentX) * 0.09;
+    currentY += (y - currentY) * 0.09;
+    hero.style.setProperty('--hero-shift-x', (currentX * -12).toFixed(2) + 'px');
+    hero.style.setProperty('--hero-shift-y', (currentY * -8).toFixed(2) + 'px');
+    hero.style.setProperty('--hero-card-tilt-x', (currentX * 1.1).toFixed(2) + 'deg');
+    hero.style.setProperty('--hero-card-tilt-y', (currentY * -0.8).toFixed(2) + 'deg');
+    if (Math.abs(x-currentX) > 0.001 || Math.abs(y-currentY) > 0.001) raf = requestAnimationFrame(animate);
+    else raf = 0;
+  };
+  hero.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    const rect = hero.getBoundingClientRect();
+    x = Math.max(-0.5, Math.min(0.5, (event.clientX - rect.left) / rect.width - 0.5));
+    y = Math.max(-0.5, Math.min(0.5, (event.clientY - rect.top) / rect.height - 0.5));
+    if (!raf) raf = requestAnimationFrame(animate);
+  }, { passive: true });
+  hero.addEventListener('pointerleave', () => {
+    x = 0; y = 0;
+    if (!raf) raf = requestAnimationFrame(animate);
+  }, { passive: true });
+})();
 </script>
 </body>
 </html>
