@@ -3496,3 +3496,83 @@ html[data-theme="dark"] .hero-quick-tags a{color:#f8df9a;background:rgba(8,10,14
   .hero-section .animate-fade-up, .hero-section .animate-fade-down { animation: none !important; }
   .hero-search-card, .hero-quick-tags a { transition: none !important; }
 }
+
+
+/* Hero search panel — theme-aware premium glass finish */
+.hero-search-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(212,175,55,.48);
+  background: linear-gradient(145deg,rgba(15,18,25,.76),rgba(20,22,29,.58));
+  box-shadow: 0 24px 68px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.16), 0 0 26px rgba(212,175,55,.10);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+}
+.hero-search-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(112deg,rgba(255,255,255,.10),transparent 34%,rgba(212,175,55,.08) 72%,transparent);
+}
+.hero-search-card .search-field label {
+  color: #f2dfaa;
+  letter-spacing: .015em;
+}
+.hero-search-card .search-field select,
+.hero-search-card .search-field input {
+  color: #fff;
+  background: rgba(5,8,13,.62);
+  border: 1px solid rgba(245,215,127,.30);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+.hero-search-card .search-field select:focus,
+.hero-search-card .search-field input:focus {
+  border-color: rgba(245,215,127,.82);
+  box-shadow: 0 0 0 3px rgba(212,175,55,.13), 0 0 20px rgba(212,175,55,.12);
+}
+html[data-theme="dark"] .hero-search-card {
+  border-color: rgba(245,215,127,.52);
+  background: linear-gradient(145deg,rgba(8,11,17,.78),rgba(22,20,17,.62));
+  box-shadow: 0 24px 70px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.18), 0 0 30px rgba(212,175,55,.13);
+}
+html[data-theme="dark"] .hero-search-card .search-field label { color: #f5dfaa; }
+html:not([data-theme="dark"]) .hero-search-card {
+  border-color: rgba(59,130,246,.30);
+  background: linear-gradient(145deg,rgba(255,255,255,.88),rgba(245,249,255,.76));
+  box-shadow: 0 24px 64px rgba(31,75,140,.13), inset 0 1px 0 rgba(255,255,255,.96), 0 0 30px rgba(59,130,246,.12);
+}
+html:not([data-theme="dark"]) .hero-search-card::before {
+  background: linear-gradient(112deg,rgba(255,255,255,.78),transparent 42%,rgba(96,165,250,.13));
+}
+html:not([data-theme="dark"]) .hero-search-card .search-field label { color: #27466f; }
+html:not([data-theme="dark"]) .hero-search-card .search-field select,
+html:not([data-theme="dark"]) .hero-search-card .search-field input {
+  color: #172b49;
+  background: rgba(255,255,255,.88);
+  border-color: rgba(59,130,246,.22);
+  box-shadow: inset 0 1px 2px rgba(30,64,110,.04);
+}
+html:not([data-theme="dark"]) .hero-search-card .search-field select:focus,
+html:not([data-theme="dark"]) .hero-search-card .search-field input:focus {
+  border-color: rgba(37,99,235,.58);
+  box-shadow: 0 0 0 3px rgba(59,130,246,.10), 0 0 18px rgba(59,130,246,.12);
+}
+html:not([data-theme="dark"]) .hero-search-card .hero-quick-tags {
+  border-top-color: rgba(59,130,246,.18);
+  color: #365578;
+}
+html:not([data-theme="dark"]) .hero-search-card .hero-quick-tags a {
+  color: #1d4ed8;
+  background: rgba(255,255,255,.68);
+  border-color: rgba(59,130,246,.24);
+}
+@media (max-width: 768px) {
+  .hero-search-card { -webkit-backdrop-filter: blur(12px) saturate(145%); backdrop-filter: blur(12px) saturate(145%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-search-card { transition: none !important; }
+}
