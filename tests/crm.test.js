@@ -16,6 +16,12 @@ let testCustomerId = null;
 let testEmployeeId = null;
 let testFollowupId = null;
 
+describe('Cloud CRM router module', () => {
+    test('PostgreSQL CRM page router loads', () => {
+        assert.doesNotThrow(() => require('../routes/admin-crm-cloud'));
+    });
+});
+
 before(async () => {
     await new Promise((resolve) => {
         server = http.createServer(app);
