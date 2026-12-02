@@ -305,13 +305,13 @@ describe('6. Properties Catalog & Search Quality', () => {
         assert.ok(Array.isArray(media.images) && media.images.length > 0, 'The media resolver should return a gallery');
 
         if (media.cover_image.startsWith('/uploads/')) {
-            const localPath = path.join(__dirname, '..', 'public', media.cover_image.replace(/^\\//, ''));
+            const localPath = path.join(__dirname, '..', 'public', media.cover_image.slice(1));
             assert.ok(fs.existsSync(localPath), `Local cover image ${localPath} should exist on disk`);
             assert.ok(fs.statSync(localPath).size > 1000, `Local cover image ${localPath} should have content`);
         } else {
-            assert.match(media.cover_image, /^https:\\/\\//, 'Production fallback media should use an HTTPS CDN URL');
+            assert.ok(media.cover_image.startsWith('https://'), 'Production fallback media should use an HTTPS CDN URL');
         }
-    });;
+    });
 });
 
 
