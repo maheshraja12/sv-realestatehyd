@@ -559,7 +559,7 @@ describe('10. Site Visits (Appointments) CRM Synchronization & Admin Settings Pe
         assert.strictEqual(updated.result_notes, 'Client was not reachable at the site gate.');
     });
 
-    test('POST /admin/settings/permissions updates Normal Admin CRM and module permissions', async () => {
+    test('Admin permission settings cannot elevate the normal Admin role', async () => {
         const res = await fetch(`${baseUrl}/admin/settings/permissions`, {
             method: 'POST',
             headers: {
@@ -569,29 +569,13 @@ describe('10. Site Visits (Appointments) CRM Synchronization & Admin Settings Pe
             body: 'perm_dashboard=1&perm_properties=1&perm_appointments=1&perm_crm=1&perm_pipeline=1&perm_customers=1&perm_followups=1&perm_reports=1&perm_interiors=1',
             redirect: 'manual'
         });
-        // Redirects to /admin/settings
         assert.ok([302, 303].includes(res.status));
 
-        const { getDb } = require('../database/db');
         const { getAdminPermissions } = require('../middleware/auth');
-        const db = getDb();
-        const perms = getAdminPermissions(db);
-        assert.strictEqual(perms.crm, true);
-        assert.strictEqual(perms.pipeline, true);
-        assert.strictEqual(perms.customers, true);
-        assert.strictEqual(perms.followups, true);
-        assert.strictEqual(perms.reports, true);
-        assert.strictEqual(perms.interiors, true);
-
-        // Clean up & restore default permissions so other test suites remain isolated
-        await fetch(`${baseUrl}/admin/settings/permissions`, {
-            method: 'POST',
-            headers: {
-                'Cookie': superAdminCookie,
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: 'perm_dashboard=0&perm_properties=0&perm_appointments=0&perm_crm=1&perm_pipeline=1&perm_customers=1&perm_followups=1&perm_reports=1&perm_interiors=0',
-            redirect: 'manual'
-        });
-    });
+        const perms = getAdminPermissions();
+        assert.strictEqual(perms.leads, true);
+        for (const feature of ['dashboard', 'properties', 'appointments', 'interiors', 'cms', 'settings', 'crm', 'pipeline', 'customers', 'followups', 'employees', 'reports']) {
+            assert.strictEqual(perms[feature], false, `Normal Admin must not receive ${feature} permission`);
+        }
+    });    });
 });
