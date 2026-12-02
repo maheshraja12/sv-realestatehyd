@@ -201,9 +201,8 @@
 
         async function submitResetPassword() {
             const new_password = document.getElementById('resetNewPass').value;
-            if (new_password.length < 10) { alert('Password must be at least 10 characters.'); return; }
-            if (!new_password || new_password.length < 6) {
-                alert('Password must be at least 6 characters');
+            if (!new_password || new_password.length < 10) {
+                alert('Password must be at least 10 characters');
                 return;
             }
 
