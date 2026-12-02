@@ -4,9 +4,9 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
-const { requireAuth } = require('../../middleware/auth');
+const { requireAuth, requireSuperAdmin } = require('../../middleware/auth');
 
-router.use(requireAuth);
+router.use(requireAuth, requireSuperAdmin);
 
 // GET /api/dashboard/stats
 router.get('/stats', (req, res) => {
