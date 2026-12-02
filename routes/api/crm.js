@@ -936,7 +936,7 @@ router.post('/customers/merge', requireSuperAdmin, (req, res) => {
 // ── 4. EMPLOYEE & TEAM MANAGEMENT ENDPOINTS ──────────────────
 
 // GET /api/crm/employees — List employees with workload metrics
-router.get('/employees', (req, res) => {
+router.get('/employees', requireSuperAdmin, (req, res) => {
     try {
         const db = getDb();
         const employees = db.prepare(`
