@@ -157,7 +157,7 @@ async function loadUser(req, res, next) {
             };
         } else {
             const { getDb } = require('../database/db');
-            const permissions = getAdminPermissions(getDb());
+            const permissions = getAdminPermissions(process.env.VERCEL ? null : getDb());
             // Production permissions must come from the persistent settings table,
             // not Vercel's per-instance SQLite database.
             try {
