@@ -3271,3 +3271,166 @@ html[data-theme="dark"] .theme-toggle {
     }
     html[data-theme="dark"] .nav-links a { color: #d1d5db; }
 }
+
+
+/* =========================================================
+   Responsive viewport safety pass — December 2026
+   Prevent horizontal page overflow across phones, tablets,
+   laptops and wide desktop displays.
+   ========================================================= */
+html {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+}
+body.site-body {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+}
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+img, video, iframe, canvas, svg {
+    max-width: 100%;
+}
+img, video {
+    height: auto;
+}
+.container {
+    width: min(100%, 1240px);
+    min-width: 0;
+    padding-left: clamp(14px, 2.4vw, 24px);
+    padding-right: clamp(14px, 2.4vw, 24px);
+}
+section, main, header, footer, nav, article, aside {
+    min-width: 0;
+    max-width: 100%;
+}
+p, h1, h2, h3, h4, a, button, label, li {
+    overflow-wrap: anywhere;
+}
+input, select, textarea, button {
+    max-width: 100%;
+    min-width: 0;
+}
+table {
+    max-width: 100%;
+}
+pre, code {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.topbar-inner, .header-inner, .header-actions,
+.footer-grid, .contact-grid, .property-grid,
+.properties-grid, .features-grid, .services-grid {
+    min-width: 0;
+}
+.topbar-left, .topbar-right {
+    min-width: 0;
+    flex-wrap: wrap;
+}
+.header-inner {
+    flex-wrap: wrap;
+}
+.header-actions {
+    flex: 0 1 auto;
+}
+.hero-section, .hero-content, .hero-intro-grid,
+.hero-search-card, .property-card, .feature-card,
+.service-item-card, .contact-form-card {
+    min-width: 0;
+    max-width: 100%;
+}
+@media (max-width: 1024px) {
+    .container {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+    .topbar-inner {
+        align-items: flex-start;
+        gap: 8px 18px;
+    }
+    .topbar-left, .topbar-right {
+        flex-wrap: wrap;
+        gap: 8px 12px;
+    }
+}
+@media (max-width: 768px) {
+    .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    .topbar-inner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .topbar-left, .topbar-right {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .header-inner {
+        gap: 10px;
+    }
+    .brand-logo {
+        flex: 1 1 180px;
+        min-width: 0;
+    }
+    .brand-text {
+        min-width: 0;
+    }
+    .header-actions {
+        flex: 0 1 auto;
+        max-width: 100%;
+    }
+    .hero-section {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .hero-title {
+        font-size: clamp(2rem, 8vw, 3.2rem);
+        line-height: 1.12;
+    }
+    .hero-subtitle {
+        font-size: clamp(.94rem, 3.5vw, 1.08rem);
+    }
+    .property-grid, .properties-grid, .features-grid,
+    .services-grid, .contact-grid, .footer-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .modal-dialog-custom {
+        width: calc(100% - 24px);
+        max-width: 560px;
+        margin: 12px auto;
+    }
+}
+@media (max-width: 480px) {
+    .container {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+    .brand-logo {
+        flex-basis: 150px;
+    }
+    .brand-subtitle {
+        max-width: 190px;
+        white-space: normal;
+    }
+    .header-actions {
+        gap: 6px;
+    }
+    .btn-header-cta {
+        white-space: normal;
+        max-width: 132px;
+        text-align: center;
+    }
+    .section-title, .page-title {
+        font-size: clamp(1.55rem, 7vw, 2.2rem);
+    }
+    .modal-dialog-custom {
+        width: calc(100% - 16px);
+        margin: 8px auto;
+    }
+}
