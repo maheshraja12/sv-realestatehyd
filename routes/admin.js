@@ -365,7 +365,7 @@ router.get('/leads', requirePermission('leads'), async (req, res) => {
 });
 
 // GET /admin/leads/:id
-router.get('/leads/:id', async (req, res) => {
+router.get('/leads/:id', requirePermission('leads'), async (req, res) => {
     const db = getDb();
     let lead = null;
     try {
