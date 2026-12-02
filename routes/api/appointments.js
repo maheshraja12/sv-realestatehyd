@@ -4,7 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
-const { requireAuth, auditLog, notifyAllAdmins, logLeadActivity } = require('../../middleware/auth');
+const { requireAuth, requireSuperAdmin, auditLog, notifyAllAdmins, logLeadActivity } = require('../../middleware/auth');
 const { sanitizeObject, validatePhone } = require('../../middleware/validation');
 const {
     isPostgresConfigured,
@@ -118,7 +118,7 @@ router.post('/public', async (req, res) => {
 });
 
 // GET /api/appointments — List appointments (admin)
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireSuperAdmin, async (req, res) => {
     const db = getDb();
     const status = req.query.status || '';
 
@@ -164,7 +164,7 @@ router.get('/', requireAuth, async (req, res) => {
 });
 
 // PATCH /api/appointments/:id — Update appointment
-router.patch('/:id', requireAuth, (req, res) => {
+router.patch('/:id', requireSuperAdmin, (req, res) => {
     const db = getDb();
     const { status, confirmed_date, confirmed_time, assigned_agent_id, result_notes, feedback_rating, feedback_notes, customer_id } = req.body;
 
