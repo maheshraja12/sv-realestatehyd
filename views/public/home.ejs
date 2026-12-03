@@ -412,7 +412,7 @@
     </section>
 
     <!-- Leadership & Governance Section -->
-    <% if (typeof leadershipProfiles !== 'undefined' && leadershipProfiles && leadershipProfiles.some(l => l.show_on_home)) { %>
+    <% { %>
     <section class="section leadership-preview-section" style="background: rgba(255,255,255,0.015); border-top: 1px solid var(--border-dark); border-bottom: 1px solid var(--border-dark);">
         <div class="container">
             <div class="section-header text-center">
@@ -433,11 +433,21 @@
                         <i class="fas <%= member.role_type === 'founder' || member.role_type === 'owner' ? 'fa-crown' : 'fa-user-tie' %>"></i>
                     </div>
                     <% } %>
-                    <h3 style="font-size: 1.2rem; color: #fff; margin-bottom: 4px;"><%= member.name %></h3>
+                    <h3 style="font-size: 1.2rem; color: var(--text-primary, #1f2937); margin-bottom: 4px;"><%= member.name %></h3>
                     <span class="team-designation" style="color: var(--gold); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 12px;"><%= member.designation %></span>
                     <p class="team-bio" style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.5;"><%= member.bio %></p>
                 </div>
                 <% }) %>
+                <% if (!leadershipProfiles || !leadershipProfiles.some(l => l.show_on_home && (l.role_type === 'founder' || String(l.designation || '').toLowerCase() === 'founder'))) { %>
+                <div class="team-card" style="background: var(--bg-card); border: 1px solid var(--border-dark); border-radius: var(--radius-md); padding: 28px; text-align: center;">
+                    <div class="team-avatar" style="width: 70px; height: 70px; border-radius: 50%; background: rgba(212,175,55,0.12); color: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 16px;">
+                        <i class="fas fa-crown"></i>
+                    </div>
+                    <h3 style="font-size: 1.2rem; color: var(--text-primary, #1f2937); margin-bottom: 4px;">B. Bhuvan Raju</h3>
+                    <span class="team-designation" style="color: var(--gold); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 12px;">Founder</span>
+                    <p class="team-bio" style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.5;">Visionary founder guiding SV Real Estates with over two decades of land acquisition, development excellence, and trusted property leadership across Hyderabad.</p>
+                </div>
+                <% } %>
             </div>
             
             <div style="text-align: center; margin-top: 28px;">
