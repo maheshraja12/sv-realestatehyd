@@ -24,10 +24,20 @@ const rawConnectionString = (
     ''
 ).trim();
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
+const supabaseUrl = (process.env.SV_REAL_ESTATE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
 const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
 
 function isSupabaseConfigured() {
+    // In production, refuse a REST key whose JWT belongs to a different Supabase project.
+    if (process.env.VERCEL) {
+        try {
+            const payload = supabaseKey.split('.')[1];
+            const ref = JSON.parse(Buffer.from(payload || '', 'base64url').toString('utf8')).ref;
+            if (ref !== new URL(supabaseUrl).hostname.split('.')[0]) return false;
+        } catch (error) {
+            return false;
+        }
+    }
     return !!(
         createClient &&
         supabaseUrl &&
@@ -268,8 +278,6 @@ async function insertLead(lead) {
         property_id: lead.property_id ? parseInt(lead.property_id, 10) : null,
         property_category: lead.property_category || lead.property_requirement || 'Residential Plot',
         property_requirement: lead.property_requirement || lead.property_category || 'Residential Plot',
-        lead_category: lead.lead_category || (String(lead.property_category || lead.property_requirement || '').toLowerCase().includes('interior') ? 'Home Interiors' : 'Property Buying'),
-        service_type: lead.service_type || (String(lead.property_category || lead.property_requirement || '').toLowerCase().includes('interior') ? 'interiors' : 'real_estate'),
         budget: lead.budget || 'Consult / Market Price',
         preferred_location: lead.preferred_location || 'Hyderabad',
         message: lead.message || null,
@@ -289,10 +297,10 @@ async function insertLead(lead) {
             const query = `
                 INSERT INTO leads (
                     lead_code, customer_name, full_name, phone, phone_number, email,
-                    property_id, property_category, property_requirement, lead_category, service_type, budget, preferred_location,
+                    property_id, property_category, property_requirement, budget, preferred_location,
                     message, contact_preference, preferred_visit_date, appointment_date, appointment_time,
                     consent, source, status
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
                 RETURNING *
             `;
 
@@ -300,7 +308,6 @@ async function insertLead(lead) {
                 leadPayload.lead_code, leadPayload.customer_name, leadPayload.full_name,
                 leadPayload.phone, leadPayload.phone_number, leadPayload.email,
                 leadPayload.property_id, leadPayload.property_category, leadPayload.property_requirement,
-                leadPayload.lead_category, leadPayload.service_type,
                 leadPayload.budget, leadPayload.preferred_location, leadPayload.message,
                 leadPayload.contact_preference, leadPayload.preferred_visit_date,
                 leadPayload.appointment_date, leadPayload.appointment_time,
@@ -406,7 +413,7 @@ async function fetchLeads(options = {}) {
                 const { getDb } = require('./db');
                 const localDb = getDb();
                 const localLeads = localDb.prepare('SELECT * FROM leads ORDER BY id DESC').all();
-                if (localLeads && localLeads.length >= 37) {
+                if (!process.env.VERCEL && localLeads && localLeads.length >= 37) {
                     return { success: true, data: localLeads, count: localLeads.length, fallback: true };
                 }
             } catch (e) {}
@@ -458,7 +465,7 @@ async function fetchLeads(options = {}) {
                     const { getDb } = require('./db');
                     const localDb = getDb();
                     const localLeads = localDb.prepare('SELECT * FROM leads ORDER BY id DESC').all();
-                    if (localLeads && localLeads.length >= 37) {
+                    if (!process.env.VERCEL && localLeads && localLeads.length >= 37) {
                         return { success: true, data: localLeads, count: localLeads.length, fallback: true };
                     }
                 } catch (e) {}
