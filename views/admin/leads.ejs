@@ -179,6 +179,7 @@
     </main>
 
     <!-- Floating Bulk Action Bar -->
+    <% if (!currentUser || currentUser.role !== 'agent') { %>
     <div id="bulkActionBar" style="display:none; position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#181d28; border:1px solid var(--gold); border-radius:10px; padding:12px 24px; box-shadow:0 10px 35px rgba(0,0,0,0.7); z-index:9999; align-items:center; gap:16px;">
         <span style="color:#ffffff; font-weight:600; font-size:0.9rem;">
             <i class="fas fa-check-square text-gold"></i> <span id="selectedCount" style="color:var(--gold); font-weight:700;">0</span> leads selected
@@ -211,6 +212,7 @@
         </div>
         <button type="button" onclick="clearLeadSelection()" class="btn btn-ghost" style="padding:6px 10px; font-size:0.82rem; color:var(--text-muted);">&times; Deselect</button>
     </div>
+    <% } %>
 
     <!-- Add Lead Modal -->
     <div id="addLeadModal" class="admin-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center; padding:16px;">

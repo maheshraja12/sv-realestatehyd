@@ -472,6 +472,10 @@
     <%- include('../partials/footer') %>
     <%- include('../partials/enquiry-modal') %>
 
+    <% if ((typeof adminLaunchPreview !== 'undefined' && adminLaunchPreview) || (typeof path !== 'undefined' && path === '/launch')) { %>
+        <%- include('../partials/launch-overlay') %>
+    <% } %>
+
     <!-- Scripts -->
     <script src="/js/main.js"></script>
 

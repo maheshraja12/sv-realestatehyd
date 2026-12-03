@@ -114,15 +114,13 @@
             </div>
             <div style="margin-bottom:12px;">
                 <label style="display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">Initial Password:</label>
-                <input type="password" id="newEmpPassword" placeholder="Minimum 6 characters" style="width:100%; padding:8px 12px; background:#0f1115; border:1px solid var(--border-color); border-radius:6px; color:#ffffff;">
+                <input type="password" id="newEmpPassword" placeholder="Minimum 10 characters" style="width:100%; padding:8px 12px; background:#0f1115; border:1px solid var(--border-color); border-radius:6px; color:#ffffff;">
             </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
                 <div>
                     <label style="display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">Role:</label>
                     <select id="newEmpRole" style="width:100%; padding:8px 12px; background:#0f1115; border:1px solid var(--border-color); border-radius:6px; color:#ffffff;">
-                        <option value="sales_executive">Sales Executive</option>
-                        <option value="sales_manager">Sales Manager</option>
-                        <option value="receptionist">Receptionist</option>
+                        <option value="agent">Agent</option>
                         <option value="admin">Normal Admin</option>
                     </select>
                 </div>
@@ -149,7 +147,7 @@
             <p id="resetEmployeeName" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:14px;"></p>
             <div style="margin-bottom:18px;">
                 <label style="display:block; font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">New Password:</label>
-                <input type="password" id="resetNewPass" placeholder="Enter new password (min 6 chars)" style="width:100%; padding:8px 12px; background:#0f1115; border:1px solid var(--border-color); border-radius:6px; color:#ffffff;">
+                <input type="password" id="resetNewPass" placeholder="Enter new password (min 10 chars)" style="width:100%; padding:8px 12px; background:#0f1115; border:1px solid var(--border-color); border-radius:6px; color:#ffffff;">
             </div>
             <div style="display:flex; justify-content:flex-end; gap:10px;">
                 <button type="button" onclick="closeResetPasswordModal()" class="btn btn-secondary">Cancel</button>
@@ -172,8 +170,8 @@
             const phone = document.getElementById('newEmpPhone').value.trim();
             const designation = document.getElementById('newEmpDesig').value.trim();
 
-            if (!name || !email || !password) {
-                alert('Name, Email, and Password are required');
+            if (!name || !email || password.length < 10) {
+                alert('Name and email are required. Password must be at least 10 characters.');
                 return;
             }
 
@@ -203,8 +201,8 @@
 
         async function submitResetPassword() {
             const new_password = document.getElementById('resetNewPass').value;
-            if (!new_password || new_password.length < 6) {
-                alert('Password must be at least 6 characters');
+            if (!new_password || new_password.length < 10) {
+                alert('Password must be at least 10 characters');
                 return;
             }
 

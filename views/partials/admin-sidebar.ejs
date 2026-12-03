@@ -22,13 +22,17 @@
                     <li class="nav-heading"><i class="fas fa-chart-line"></i> <span>CRM SYSTEM</span></li>
 
                     <% if (typeof currentUser !=='undefined' && currentUser && (currentUser.isSuperAdmin || (typeof
-                        userPermissions !=='undefined' && userPermissions && userPermissions.crm))) { %>
+                        userPermissions !=='undefined' && userPermissions && (userPermissions.crm || userPermissions.pipeline || userPermissions.customers || userPermissions.followups || userPermissions.reports)))) { %>
+                        <% if (currentUser.isSuperAdmin || (userPermissions && userPermissions.crm)) { %>
                         <li class="<%= path === '/admin/crm' || path === '/admin/dashboard' ? 'active' : '' %>">
                             <a href="/admin/crm"><i class="fas fa-tachometer-alt"></i><span>CRM Overview</span></a>
                         </li>
+                        <% } %>
+                        <% if (currentUser.isSuperAdmin || (userPermissions && userPermissions.pipeline)) { %>
                         <li class="<%= path === '/admin/crm/pipeline' ? 'active' : '' %>">
                             <a href="/admin/crm/pipeline"><i class="fas fa-stream"></i><span>Sales Pipeline</span></a>
                         </li>
+                        <% } %>
                         <% } %>
 
                             <% if (typeof currentUser !=='undefined' && currentUser && (currentUser.isSuperAdmin ||

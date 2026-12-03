@@ -25,7 +25,8 @@ const {
     insertLead: insertPgLead, 
     fetchLeads: fetchPgLeads, 
     getLeadById: getPgLeadById, 
-    updateLeadStatus: updatePgLeadStatus 
+    updateLeadStatus: updatePgLeadStatus,
+    getPgPool 
 } = require('../../database/postgres');
 
 // Generate unique lead code
@@ -330,9 +331,35 @@ router.post('/public', async (req, res) => {
 
 // POST /api/leads — Create new lead manually (admin/crm)
 router.post('/', requireAuth, async (req, res) => {
+    if (!['admin','superadmin'].includes(String(req.session.userRole || '').toLowerCase())) return res.status(403).json({ error: 'Only administrators can create leads.' });
     try {
-        const db = getDb();
         const data = sanitizeObject(req.body);
+        if (process.env.VERCEL) {
+            const pool = getPgPool();
+            if (!pool) return res.status(503).json({ error: 'Persistent database unavailable; lead was not saved.' });
+            const customerName = String(data.customer_name || data.full_name || '').trim();
+            const rawPhone = String(data.phone || data.phone_number || '').trim();
+            if (!customerName || !rawPhone) return res.status(400).json({ error: 'Customer Name and Phone Number are required.' });
+            const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
+            const cleanPhone = digitsOnly.length === 12 && digitsOnly.startsWith('91') ? digitsOnly.slice(2) : (digitsOnly.length >= 10 ? digitsOnly.slice(-10) : rawPhone);
+            const assignedAgentId = data.assigned_agent_id ? Number(data.assigned_agent_id) : (data.assigned_to ? Number(data.assigned_to) : null);
+            if (assignedAgentId) {
+                const agentRow = await pool.query("SELECT id FROM users WHERE id=$1 AND role='agent' AND is_active=1",[assignedAgentId]);
+                if (!agentRow.rows.length) return res.status(400).json({ error: 'Choose an active agent account.' });
+            }
+            const leadCode = 'SV-LEAD-' + Date.now().toString(36).toUpperCase() + '-' + require('node:crypto').randomBytes(3).toString('hex').toUpperCase();
+            const propertyReq = data.property_requirement || data.property_category || 'Residential Plot';
+            const source = normalizeLeadSource(data.source), priority = data.priority || 'medium', status = data.status || 'new';
+            const budget = data.budget || 'Consult / Market Price', preferredLocation = data.preferred_location || 'Hyderabad', notes = data.notes || data.message || null;
+            const saved = await pool.query(
+                'INSERT INTO leads(lead_code,customer_name,full_name,phone,phone_number,email,property_requirement,property_category,budget,preferred_location,message,source,status,priority,assigned_agent_id,assigned_to,next_follow_up,next_follow_up_date) VALUES($1,$2,$2,$3,$3,$4,$5,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$13) RETURNING id,lead_code',
+                [leadCode,customerName,cleanPhone,data.email||null,propertyReq,budget,preferredLocation,notes,source,status,priority,assignedAgentId,data.next_follow_up||null]
+            );
+            await pool.query("INSERT INTO lead_activities(lead_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,'note','Lead Created',$4)",[saved.rows[0].id,req.session.userId,req.session.userName||'Admin','Lead created manually via CRM']);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'CREATE','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Admin',String(saved.rows[0].id),'Created '+leadCode+' for '+customerName,req.ip||null]);
+            return res.status(201).json({success:true,message:'Lead created successfully',lead_id:saved.rows[0].id,lead_code:saved.rows[0].lead_code});
+        }
+        const db = getDb();
         const customerName = String(data.customer_name || data.full_name || '').trim();
         const rawPhone = String(data.phone || data.phone_number || '').trim();
         if (!customerName || !rawPhone) {
@@ -454,7 +481,7 @@ router.post('/', requireAuth, async (req, res) => {
 
 // GET /api/leads — List leads (admin)
 router.get('/', requireAuth, async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 25;
     const offset = (page - 1) * limit;
@@ -462,45 +489,33 @@ router.get('/', requireAuth, async (req, res) => {
     // Production reads always come from the same persistent Supabase database used by public submissions.
     // Return an empty list as a valid result; never silently replace it with instance-local SQLite.
     if (process.env.VERCEL) {
-        if (!cloudLeadsConfigured()) {
-            return res.status(503).json({ error: 'Production enquiry database is not configured.' });
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent enquiry database is unavailable.' });
+        const args = [];
+        let where = 'TRUE';
+        if (req.session.userRole === 'agent') {
+            args.push(req.session.userId);
+            where += ' AND (l.assigned_to = $' + args.length + ' OR l.assigned_agent_id = $' + args.length + ')';
         }
-        const cloudResult = await listCloudLeads({
-            status: req.query.status,
-            search: req.query.search,
-            category: req.query.category,
-            limit,
-            offset
-        });
-        if (!cloudResult.success) {
-            return res.status(502).json({ error: cloudResult.error || 'Unable to load enquiries from the production database.' });
+        if (req.query.status) { args.push(req.query.status); where += ' AND l.status = $' + args.length; }
+        if (req.query.category) { args.push(req.query.category); where += ' AND l.property_category = $' + args.length; }
+        if (req.query.search) {
+            args.push('%' + String(req.query.search).slice(0, 100) + '%');
+            where += ' AND (l.customer_name ILIKE $' + args.length + ' OR l.phone ILIKE $' + args.length + ' OR l.email ILIKE $' + args.length + ' OR l.lead_code ILIKE $' + args.length + ')';
         }
-        const leads = (cloudResult.data || []).map(e => ({
-            id: e.id,
-            lead_code: e.lead_code || `SV-LEAD-${String(e.id).padStart(5, '0')}`,
-            full_name: e.full_name || e.customer_name,
-            customer_name: e.customer_name || e.full_name,
-            phone_number: e.phone_number || e.phone,
-            phone: e.phone || e.phone_number,
-            email: e.email,
-            appointment_date: e.appointment_date,
-            appointment_time: e.appointment_time,
-            property_requirement: e.property_requirement,
-            property_category: e.property_category || e.property_requirement,
-            budget: e.budget,
-            preferred_location: e.preferred_location,
-            message: e.message,
-            status: (e.status || 'new').toLowerCase(),
-            created_at: e.created_at,
-            property_title: null,
-            agent_name: 'Unassigned'
-        }));
-        return res.json({
-            leads,
-            total: Number(cloudResult.count || 0),
-            page,
-            totalPages: Math.ceil(Number(cloudResult.count || 0) / limit)
-        });
+        try {
+            const totalResult = await pool.query('SELECT COUNT(*)::int AS count FROM leads l WHERE ' + where, args);
+            const total = totalResult.rows[0].count;
+            const listArgs = args.concat([limit, offset]);
+            const rows = await pool.query(
+                'SELECT l.*, p.title AS property_title, p.property_code, u.name AS agent_name FROM leads l LEFT JOIN properties p ON p.id=l.property_id LEFT JOIN users u ON u.id=COALESCE(l.assigned_to,l.assigned_agent_id) WHERE ' + where + ' ORDER BY l.created_at DESC LIMIT $' + (args.length + 1) + ' OFFSET $' + (args.length + 2),
+                listArgs
+            );
+            return res.json({ leads: rows.rows, total, page, totalPages: Math.ceil(total / limit) || 1 });
+        } catch (cloudError) {
+            console.error('[API LEADS] Persistent listing failed:', cloudError.message);
+            return res.status(502).json({ error: 'Unable to load leads from the persistent database.' });
+        }
     }
 
     // Check PostgreSQL / Supabase cloud first
@@ -606,33 +621,45 @@ function safeCsvCell(val) {
 
 // GET /api/leads/export/csv — Export leads to CSV (Registered before /:id)
 router.get('/export/csv', requireAuth, async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     let leads = [];
 
-    if (process.env.VERCEL || isPostgresConfigured()) {
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const params = [];
+            let where = 'TRUE';
+            if (req.session.userRole === 'agent') {
+                params.push(req.session.userId);
+                where += ' AND (l.assigned_to=$' + params.length + ' OR l.assigned_agent_id=$' + params.length + ')';
+            }
+            const result = await pool.query('SELECT l.lead_code,l.customer_name,l.phone,l.email,l.budget,l.message,l.status,l.contact_preference,l.created_at,l.property_category,l.property_requirement,u.name AS agent_name FROM leads l LEFT JOIN users u ON u.id=COALESCE(l.assigned_to,l.assigned_agent_id) WHERE ' + where + ' ORDER BY l.created_at DESC LIMIT 10000',params);
+            leads = result.rows.map(l => ({
+                lead_code:l.lead_code, customer_name:l.customer_name, phone:l.phone, email:l.email,
+                budget:l.budget||'', message:l.message||'', status:l.status||'new',
+                contact_preference:l.contact_preference||'phone',
+                property_title:l.property_category||l.property_requirement||'General Enquiry',
+                agent_name:l.agent_name||'Unassigned', created_at:l.created_at
+            }));
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'export','lead',NULL,$3,$4)",[req.session.userId,req.session.userName||'Staff',req.session.userRole==='agent'?'Agent exported assigned leads':'Administrator exported leads',req.ip||null]);
+        } catch (pgErr) {
+            console.error('Cloud CSV export failed:', pgErr.message);
+            return res.status(502).json({ error: 'Could not export leads from the persistent database.' });
+        }
+    } else if (isPostgresConfigured()) {
         try {
             const pgResult = await fetchPgLeads({ limit: 5000, offset: 0 });
-            if (pgResult && pgResult.success && pgResult.data && pgResult.data.length > 0) {
-                leads = pgResult.data.map(l => ({
-                    lead_code: l.lead_code || `SV-LEAD-${String(l.id).padStart(5, '0')}`,
-                    customer_name: l.customer_name || l.full_name || 'Buyer',
-                    phone: l.phone || l.phone_number || '',
-                    email: l.email || '',
-                    budget: l.budget || '',
-                    message: l.message || '',
-                    status: l.status || 'new',
-                    contact_preference: l.contact_preference || 'phone',
-                    property_title: l.property_category || l.property_requirement || 'General Enquiry',
-                    agent_name: 'Unassigned',
-                    created_at: l.created_at
-                }));
-            }
-        } catch (pgErr) {
-            console.error('Cloud CSV export notice:', pgErr.message);
-        }
+            if (pgResult && pgResult.success && pgResult.data) leads = pgResult.data.map(l => ({
+                lead_code:l.lead_code, customer_name:l.customer_name||l.full_name||'Buyer',
+                phone:l.phone||l.phone_number||'', email:l.email||'', budget:l.budget||'',
+                message:l.message||'', status:l.status||'new', contact_preference:l.contact_preference||'phone',
+                property_title:l.property_category||l.property_requirement||'General Enquiry',
+                agent_name:'Unassigned', created_at:l.created_at
+            }));
+        } catch (pgErr) { console.error('Cloud CSV export notice:', pgErr.message); }
     }
-
-    if (leads.length === 0) {
+    if (leads.length === 0 && !process.env.VERCEL) {
         try {
             leads = db.prepare(`
                 SELECT l.lead_code, l.customer_name, l.phone, l.email, l.budget,
@@ -665,7 +692,8 @@ router.get('/export/csv', requireAuth, async (req, res) => {
 
 // GET /api/leads/:id — Lead detail (admin)
 router.get('/:id', requireAuth, async (req, res) => {
-    const db = getDb();
+    if (process.env.VERCEL && !isPostgresConfigured()) return res.status(503).json({ error: 'Persistent database unavailable.' });
+    const db = process.env.VERCEL ? null : getDb();
     let lead = null;
 
     if (isPostgresConfigured()) {
@@ -673,6 +701,9 @@ router.get('/:id', requireAuth, async (req, res) => {
             const pgResult = await getPgLeadById(req.params.id);
             if (pgResult.success && pgResult.data) {
                 const e = pgResult.data;
+                if (req.session.userRole === 'agent' && Number(e.assigned_to || e.assigned_agent_id || 0) !== Number(req.session.userId)) {
+                    return res.status(403).json({ error: 'You can only access leads assigned to you.' });
+                }
                 lead = {
                     id: e.id,
                     lead_code: e.lead_code || `SV-LEAD-${String(e.id).padStart(5, '0')}`,
@@ -691,15 +722,26 @@ router.get('/:id', requireAuth, async (req, res) => {
                     created_at: e.created_at,
                     source: e.source || 'website',
                     message: e.message || `Requirement: ${e.property_requirement}`,
+                    assigned_to: e.assigned_to,
+                    assigned_agent_id: e.assigned_agent_id,
                     property_title: null,
                     agent_name: 'Unassigned'
                 };
-                return res.json({ lead, notes: [], statusHistory: [] });
+                let notes = [], statusHistory = [];
+                const pool = getPgPool();
+                if (pool) {
+                    const activityRows = await pool.query('SELECT a.*, u.name AS staff_name FROM lead_activities a LEFT JOIN users u ON u.id=a.user_id WHERE a.lead_id=$1 ORDER BY a.created_at DESC LIMIT 100', [e.id]);
+                    notes = activityRows.rows.filter(a => a.activity_type !== 'status_change').map(a => ({ id:a.id, note:a.notes || a.title, note_type:a.activity_type, user_name:a.staff_name || a.user_name, created_at:a.created_at }));
+                    statusHistory = activityRows.rows.filter(a => a.activity_type === 'status_change').map(a => ({ old_status:a.metadata?.old_status || '', new_status:a.metadata?.new_status || a.title, changed_by_name:a.staff_name || a.user_name, created_at:a.created_at }));
+                }
+                return res.json({ lead, notes, statusHistory });
             }
         } catch (pgErr) {
             console.error('Error fetching lead detail from PostgreSQL in API:', pgErr);
         }
     }
+
+    if (process.env.VERCEL) return res.status(404).json({ error: 'Lead not found in the persistent database.' });
 
     if (isMySqlConfigured()) {
         try {
@@ -758,7 +800,7 @@ router.get('/:id', requireAuth, async (req, res) => {
 
 // PATCH or PUT /api/leads/:id/status — Update lead status
 const handleStatusUpdate = async (req, res) => {
-    const db = getDb();
+    const db = process.env.VERCEL ? null : getDb();
     const { status } = req.body;
     const validStatuses = [
         'new', 'not_contacted', 'contacted', 'qualified', 'interested',
@@ -768,6 +810,27 @@ const handleStatusUpdate = async (req, res) => {
     const normalizedStatus = String(status || '').toLowerCase().trim().replace(/\s+/g, '_');
     if (!validStatuses.includes(normalizedStatus)) return res.status(400).json({ error: 'Invalid status' });
     const finalStatus = normalizedStatus;
+
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,status,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) {
+                return res.status(403).json({ error: 'You can only update leads assigned to you.' });
+            }
+            await pool.query('UPDATE leads SET status=$1,updated_at=NOW() WHERE id=$2',[finalStatus,leadId]);
+            await pool.query("INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes,metadata) VALUES($1,$2,$3,$4,'status_change',$5,$6,$7::jsonb)",[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff','Status changed to '+finalStatus.replace(/_/g,' '),'Status changed from "'+lead.status+'" to "'+finalStatus+'"',JSON.stringify({old_status:lead.status,new_status:finalStatus})]);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'update_status','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Staff',String(leadId),lead.status+' → '+finalStatus,req.ip||null]);
+            return res.json({ message: 'Status updated' });
+        } catch (err) {
+            console.error('[API LEAD STATUS]',err.message);
+            return res.status(500).json({ error: 'Could not update lead status.' });
+        }
+    }
 
     let lead = null;
     try {
@@ -785,6 +848,9 @@ const handleStatusUpdate = async (req, res) => {
     }
 
     if (!lead) return res.status(404).json({ error: 'Lead not found' });
+    if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) {
+        return res.status(403).json({ error: 'You can only update leads assigned to you.' });
+    }
 
     // Update SQLite if table exists
     try {
@@ -835,54 +901,89 @@ router.put('/:id/status', requireAuth, handleStatusUpdate);
 
 // PATCH /api/leads/:id/assign — Assign agent
 router.patch('/:id/assign', requireAuth, async (req, res) => {
-    const db = getDb();
+    if (!['admin','superadmin'].includes(String(req.session.userRole || '').toLowerCase())) {
+        return res.status(403).json({ error: 'Only administrators can assign leads.' });
+    }
     const { agent_id } = req.body;
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const targetAgentId = agent_id ? Number(agent_id) : null;
+            if (targetAgentId) {
+                const agentRow = await pool.query("SELECT id,name FROM users WHERE id=$1 AND role='agent' AND is_active=1", [targetAgentId]);
+                if (!agentRow.rows.length) return res.status(400).json({ error: 'Choose an active agent account.' });
+            }
+            const updated = await pool.query('UPDATE leads SET assigned_agent_id=$1,assigned_to=$1,updated_at=NOW() WHERE id=$2 RETURNING id,customer_name', [targetAgentId, leadId]);
+            if (!updated.rows.length) return res.status(404).json({ error: 'Lead not found.' });
+            const agentName = targetAgentId ? (await pool.query('SELECT name FROM users WHERE id=$1',[targetAgentId])).rows[0]?.name : 'Unassigned';
+            await pool.query("INSERT INTO lead_activities(lead_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,'assignment',$4,$5)", [leadId,req.session.userId,req.session.userName||'Admin',targetAgentId?'Lead assigned':'Lead unassigned',agentName]);
+            await pool.query("INSERT INTO admin_audit_logs(user_id,user_name,action,entity_type,entity_id,details,ip_address) VALUES($1,$2,'assign_agent','lead',$3,$4,$5)",[req.session.userId,req.session.userName||'Admin',String(leadId),'Assigned to '+agentName,req.ip||null]);
+            return res.json({ message: 'Agent assigned' });
+        } catch (err) {
+            console.error('[API LEAD ASSIGN]',err.message);
+            return res.status(500).json({ error: 'Could not assign lead.' });
+        }
+    }
+    const db = getDb();
     db.prepare("UPDATE leads SET assigned_agent_id = ?, updated_at = datetime('now') WHERE id = ?").run(agent_id || null, req.params.id);
-    
     if (isPostgresConfigured()) {
         try {
             const { updateLead } = require('../../database/postgres');
             await updateLead(req.params.id, { assigned_agent_id: agent_id || null, assigned_to: agent_id || null });
         } catch (e) {}
     }
-
     const agentName = agent_id ? db.prepare('SELECT name FROM users WHERE id = ?').get(agent_id)?.name : 'Unassigned';
-    db.prepare(`
-        INSERT INTO lead_notes (lead_id, user_id, note, note_type)
-        VALUES (?, ?, ?, 'system')
-    `).run(req.params.id, req.session.userId, `Assigned to ${agentName}`);
-
-    auditLog(db, req.session.userId, req.session.userName, 'assign_agent', 'lead', req.params.id, `Assigned to ${agentName}`, req.ip);
+    db.prepare("INSERT INTO lead_notes (lead_id, user_id, note, note_type) VALUES (?, ?, ?, 'system')").run(req.params.id, req.session.userId, 'Assigned to ' + agentName);
+    auditLog(db, req.session.userId, req.session.userName, 'assign_agent', 'lead', req.params.id, 'Assigned to ' + agentName, req.ip);
     res.json({ message: 'Agent assigned' });
 });
 
 // POST /api/leads/:id/notes — Add note
-router.post('/:id/notes', requireAuth, (req, res) => {
-    const db = getDb();
+router.post('/:id/notes', requireAuth, async (req, res) => {
     const { note, note_type } = req.body;
-    if (!note || !note.trim()) return res.status(400).json({ error: 'Note is required' });
-
-    const result = db.prepare(`
-        INSERT INTO lead_notes (lead_id, user_id, note, note_type)
-        VALUES (?, ?, ?, ?)
-    `).run(req.params.id, req.session.userId, note.trim(), note_type || 'note');
-
+    if (!note || !String(note).trim()) return res.status(400).json({ error: 'Note is required' });
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
+        try {
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) return res.status(403).json({ error: 'You can only add notes to your assigned leads.' });
+            const saved = await pool.query('INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING id',[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff',note_type||'note','Note added',String(note).trim(),JSON.stringify({note_type:note_type||'note'})]);
+            return res.json({ id: saved.rows[0].id, message: 'Note added' });
+        } catch (err) { console.error('[API LEAD NOTE]',err.message); return res.status(500).json({ error: 'Could not save note.' }); }
+    }
+    const db = getDb();
+    const result = db.prepare('INSERT INTO lead_notes (lead_id, user_id, note, note_type) VALUES (?, ?, ?, ?)').run(req.params.id, req.session.userId, String(note).trim(), note_type || 'note');
     res.json({ id: result.lastInsertRowid, message: 'Note added' });
 });
 
 // PATCH /api/leads/:id/follow-up — Set follow-up date
 router.patch('/:id/follow-up', requireAuth, async (req, res) => {
-    const db = getDb();
     const { next_follow_up } = req.body;
-    db.prepare("UPDATE leads SET next_follow_up = ?, updated_at = datetime('now') WHERE id = ?").run(next_follow_up || null, req.params.id);
-
-    if (isPostgresConfigured()) {
+    if (process.env.VERCEL) {
+        const pool = getPgPool();
+        if (!pool) return res.status(503).json({ error: 'Persistent database unavailable.' });
         try {
-            const { updateLead } = require('../../database/postgres');
-            await updateLead(req.params.id, { next_follow_up_date: next_follow_up || null });
-        } catch (e) {}
+            const leadId = Number(req.params.id);
+            const found = await pool.query('SELECT id,customer_id,assigned_to,assigned_agent_id FROM leads WHERE id=$1',[leadId]);
+            const lead = found.rows[0];
+            if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+            if (req.session.userRole === 'agent' && Number(lead.assigned_to || lead.assigned_agent_id || 0) !== Number(req.session.userId)) return res.status(403).json({ error: 'You can only schedule follow-ups for your assigned leads.' });
+            await pool.query('UPDATE leads SET next_follow_up=$1,next_follow_up_date=$1,updated_at=NOW() WHERE id=$2',[next_follow_up||null,leadId]);
+            await pool.query("INSERT INTO lead_activities(lead_id,customer_id,user_id,user_name,activity_type,title,notes) VALUES($1,$2,$3,$4,'follow_up','Follow-up date updated',$5)",[leadId,lead.customer_id,req.session.userId,req.session.userName||'Staff',next_follow_up||'Cleared']);
+            return res.json({ message: 'Follow-up date updated' });
+        } catch (err) { console.error('[API LEAD FOLLOWUP]',err.message); return res.status(500).json({ error: 'Could not update follow-up date.' }); }
     }
-
+    const db = getDb();
+    db.prepare("UPDATE leads SET next_follow_up = ?, updated_at = datetime('now') WHERE id = ?").run(next_follow_up || null, req.params.id);
+    if (isPostgresConfigured()) {
+        try { const { updateLead } = require('../../database/postgres'); await updateLead(req.params.id, { next_follow_up_date: next_follow_up || null }); } catch (e) {}
+    }
     res.json({ message: 'Follow-up date updated' });
 });
 

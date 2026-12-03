@@ -16,6 +16,20 @@ let testCustomerId = null;
 let testEmployeeId = null;
 let testFollowupId = null;
 
+describe('Cloud CRM router module', () => {
+    test('PostgreSQL CRM page router loads', () => {
+        assert.doesNotThrow(() => require('../routes/admin-crm-cloud'));
+    });
+
+    test('PostgreSQL appointments API router loads', () => {
+        assert.doesNotThrow(() => require('../routes/api/appointments-cloud'));
+    });
+
+    test('PostgreSQL appointments page router loads', () => {
+        assert.doesNotThrow(() => require('../routes/admin-appointments-cloud'));
+    });
+});
+
 before(async () => {
     await new Promise((resolve) => {
         server = http.createServer(app);
