@@ -267,6 +267,7 @@ const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const adminCrmCloudRoutes = process.env.VERCEL ? require('./routes/admin-crm-cloud') : null;
+const adminAppointmentsCloudRoutes = process.env.VERCEL ? require('./routes/admin-appointments-cloud') : null;
 const apiPropertyRoutes = require('./routes/api/properties');
 const apiLeadRoutes = require('./routes/api/leads');
 const apiAppointmentRoutes = process.env.VERCEL
@@ -302,6 +303,7 @@ app.get('/admin/', handleAdminRoot);
 app.use('/', publicRoutes);
 app.use('/admin', authRoutes);
 if (adminCrmCloudRoutes) app.use('/admin', adminCrmCloudRoutes);
+if (adminAppointmentsCloudRoutes) app.use('/admin', adminAppointmentsCloudRoutes);
 app.use('/admin', adminRoutes);
 app.use('/api/properties', apiPropertyRoutes);
 app.use('/api/leads', apiLeadRoutes);
