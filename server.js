@@ -269,7 +269,9 @@ const adminRoutes = require('./routes/admin');
 const adminCrmCloudRoutes = process.env.VERCEL ? require('./routes/admin-crm-cloud') : null;
 const apiPropertyRoutes = require('./routes/api/properties');
 const apiLeadRoutes = require('./routes/api/leads');
-const apiAppointmentRoutes = require('./routes/api/appointments');
+const apiAppointmentRoutes = process.env.VERCEL
+    ? require('./routes/api/appointments-cloud')
+    : require('./routes/api/appointments');
 const apiDashboardRoutes = require('./routes/api/dashboard');
 const apiNotificationRoutes = require('./routes/api/notifications');
 const apiCrmRoutes = process.env.VERCEL
