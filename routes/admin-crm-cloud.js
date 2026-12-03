@@ -59,7 +59,7 @@ async function gate(req, res, next, feature, agentsAllowed = false) {
     if (!pool) return;
     try {
         const result = await pool.query('SELECT value FROM settings WHERE key = $1', ['admin_perm_' + feature]);
-        if (feature === 'leads' || (feature === 'appointments' && !result.rows[0]) || ['1', 'true'].includes(result.rows[0]?.value)) return next();
+        if (feature === 'leads' || ['1', 'true'].includes(result.rows[0]?.value)) return next();
         return res.redirect('/admin/leads');
     } catch (error) {
         console.error('[CRM PAGE PERMISSION]', error.message);
@@ -102,7 +102,7 @@ router.get('/settings', requireSuperAdmin, async (req, res) => {
         const settings = {};
         settingRows.rows.forEach(row => { settings[row.key] = row.value; });
         const adminPermissions = {
-            dashboard: false, properties: false, leads: true, appointments: true,
+            dashboard: false, properties: false, leads: true, appointments: false,
             interiors: false, cms: false, settings: false, crm: false, pipeline: false,
             customers: false, followups: false, employees: false, reports: false
         };
@@ -464,59 +464,6 @@ router.get('/crm/audit-logs', requireSuperAdmin, async (req, res) => {
     } catch (error) {
         console.error('[CRM PAGE AUDIT]', error.message);
         return res.status(500).send('Could not load audit logs.');
-    }
-});
-
-
-// Persistent appointments page. Agents see only visits assigned to them or their leads.
-router.get('/appointments', (req, res, next) => gate(req, res, next, 'appointments', true), async (req, res) => {
-    const pool = poolFor(res);
-    if (!pool) return;
-    try {
-        const page = pageOf(req.query.page);
-        const limit = 25;
-        const offset = (page - 1) * limit;
-        const values = [];
-        const conditions = [];
-        if (req.query.status) {
-            values.push(String(req.query.status).slice(0, 30));
-            conditions.push('LOWER(a.status) = LOWER(
- + values.length + ')');
-        }
-        if (isAgent(req)) {
-            values.push(req.session.userId);
-            conditions.push('(a.assigned_agent_id = 
- + values.length + ' OR a.lead_id IN (SELECT id FROM leads WHERE assigned_to = 
- + values.length + ' OR assigned_agent_id = 
- + values.length + '))');
-        }
-        const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
-        const [totalResult, appointmentResult, agentResult] = await Promise.all([
-            pool.query('SELECT COUNT(*)::int AS count FROM appointments a' + where, values),
-            pool.query(
-                'SELECT a.*, p.title AS property_title, p.property_code, u.name AS agent_name FROM appointments a LEFT JOIN properties p ON p.id = a.property_id LEFT JOIN users u ON u.id = a.assigned_agent_id' + where + ' ORDER BY a.requested_date ASC, a.id DESC LIMIT 
- + (values.length + 1) + ' OFFSET 
- + (values.length + 2),
-                [...values, limit, offset]
-            ),
-            isAgent(req)
-                ? Promise.resolve({ rows: [{ id: req.session.userId, name: req.session.userName }] })
-                : pool.query("SELECT id, name FROM users WHERE role = 'agent' AND is_active = 1 ORDER BY name")
-        ]);
-        const total = Number(totalResult.rows[0]?.count || 0);
-        return res.render('admin/appointments', {
-            title: 'Site Visits — SV Real Estates Admin',
-            appointments: appointmentResult.rows,
-            agents: agentResult.rows,
-            page,
-            totalPages: Math.ceil(total / limit) || 1,
-            total,
-            status: req.query.status || '',
-            unreadNotifications: 0
-        });
-    } catch (error) {
-        console.error('[CLOUD APPOINTMENTS PAGE]', error.message);
-        return res.status(503).send('Could not load persistent appointments.');
     }
 });
 
