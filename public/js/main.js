@@ -24,7 +24,14 @@ document.addEventListener('DOMContentLoaded', () => {
     initEscapeHandler();
     initButtonAutoBindings();
     initDateInputs();
-    // Enquiry is user-initiated; avoid interrupting homepage visitors.
+    // Restore the homepage auto-enquiry popup requested by the site owner.
+    // Open the shared modal after the page settles and default it to Free Enquiry.
+    if (document.getElementById('enquiryModal') && document.getElementById('enquiryModalBackdrop')) {
+        window.setTimeout(() => {
+            openEnquiryModal();
+            setModalMode('free_enquiry');
+        }, 5000);
+    }
 });
 
 function initDateInputs() {
