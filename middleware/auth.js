@@ -7,7 +7,7 @@ function getAdminPermissions(db) {
         dashboard: false,
         properties: false,
         leads: true,
-        appointments: false,
+        appointments: true,
         interiors: false,
         cms: false,
         settings: false,
