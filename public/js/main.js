@@ -293,6 +293,11 @@ async function handlePublicEnquirySubmit(e) {
     // 4. Property Requirement
     const propertyRequirement = (document.getElementById('modalPropertyRequirement')?.value || '').trim();
     const propId = document.getElementById('modalPropertyId')?.value || null;
+    const email = (document.getElementById('modalEmail')?.value || '').trim();
+    const preferredLocation = (document.getElementById('modalPreferredLocation')?.value || '').trim();
+    const budget = (document.getElementById('modalBudget')?.value || '').trim();
+    const message = (document.getElementById('modalMessage')?.value || '').trim();
+    const consent = Boolean(document.getElementById('modalConsent')?.checked);
 
     if (!fullName || fullName.length < 2) {
         showFormError('Please enter your full name (minimum 2 characters).');
@@ -308,21 +313,19 @@ async function handlePublicEnquirySubmit(e) {
         return false;
     }
 
-    if (!appointmentDate) {
-        showFormError('Please select your preferred appointment date.');
-        document.getElementById('modalAppointmentDate')?.focus();
-        return false;
-    }
-
-    if (!appointmentTime) {
-        showFormError('Please select your preferred appointment time slot.');
-        document.getElementById('modalAppointmentTime')?.focus();
-        return false;
-    }
-
     if (!propertyRequirement) {
         showFormError('Please select what you are looking for.');
         document.getElementById('modalPropertyRequirement')?.focus();
+        return false;
+    }
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        showFormError('Please enter a valid email address or leave it blank.');
+        document.getElementById('modalEmail')?.focus();
+        return false;
+    }
+    if (!consent) {
+        showFormError('Please confirm that our team may contact you about this enquiry.');
+        document.getElementById('modalConsent')?.focus();
         return false;
     }
 
@@ -337,6 +340,12 @@ async function handlePublicEnquirySubmit(e) {
         appointment_date: appointmentDate,
         preferred_visit_date: appointmentDate,
         appointment_time: appointmentTime,
+        email: email || null,
+        preferred_location: preferredLocation || null,
+        budget: budget || null,
+        message: message || null,
+        contact_preference: 'any',
+        consent: 1,
         property_requirement: propertyRequirement,
         property_category: propertyRequirement,
         property_id: propId ? parseInt(propId) : null,

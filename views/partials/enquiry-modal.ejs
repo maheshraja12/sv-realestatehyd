@@ -52,7 +52,7 @@
                     <select id="modalPropertyRequirement" name="property_requirement" required onchange="handleCategoryChange(this.value)">
                         <option value="">Select Category *</option>
                         <optgroup label="Real Estate">
-                            <option value="Residential Plot" selected>Residential Plot (HMDA/DTCP)</option>
+                            <option value="Residential Plot">Residential Plot (HMDA/DTCP)</option>
                             <option value="Villa">Luxury Villa</option>
                             <option value="Apartment">Gated Flat / Apartment</option>
                             <option value="Commercial Property">Commercial Property</option>
@@ -68,6 +68,33 @@
                             <option value="General Enquiry">General Consultation</option>
                         </optgroup>
                     </select>
+                </div>
+
+                <!-- Shared contact and requirement details used by every public enquiry entry point -->
+                <div class="form-group-modal">
+                    <label for="modalEmail">Email Address <span class="text-muted">(Optional)</span></label>
+                    <input type="email" id="modalEmail" name="email" placeholder="you@example.com" autocomplete="email">
+                </div>
+                <div class="form-group-modal">
+                    <label for="modalPreferredLocation">Preferred Location</label>
+                    <input type="text" id="modalPreferredLocation" name="preferred_location" placeholder="e.g. Kokapet, Tellapur, KPHB" autocomplete="address-level2">
+                </div>
+                <div class="form-group-modal">
+                    <label for="modalBudget">Budget Range</label>
+                    <select id="modalBudget" name="budget">
+                        <option value="">Select budget (optional)</option>
+                        <option value="Under ₹50 Lakh">Under ₹50 Lakh</option>
+                        <option value="₹50 Lakh - ₹1 Cr">₹50 Lakh - ₹1 Cr</option>
+                        <option value="₹1 Cr - ₹2.5 Cr">₹1 Cr - ₹2.5 Cr</option>
+                        <option value="₹2.5 Cr - ₹5 Cr">₹2.5 Cr - ₹5 Cr</option>
+                        <option value="₹5 Cr - ₹10 Cr">₹5 Cr - ₹10 Cr</option>
+                        <option value="Above ₹10 Cr">Above ₹10 Cr</option>
+                        <option value="Discuss with advisor">Discuss with advisor</option>
+                    </select>
+                </div>
+                <div class="form-group-modal full-width">
+                    <label for="modalMessage">Additional Requirements</label>
+                    <textarea id="modalMessage" name="message" rows="3" maxlength="1500" placeholder="Tell us about configuration, size, facing, preferred project or interior requirements (optional)"></textarea>
                 </div>
 
                 <!-- Optional Visit Date & Time (Not Mandatory for General Enquiry) -->
@@ -87,6 +114,13 @@
                         <option value="06:00 PM - 08:00 PM">06:00 PM - 08:00 PM (Late Evening)</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="modal-consent">
+                <label for="modalConsent">
+                    <input type="checkbox" id="modalConsent" name="consent" value="1" required>
+                    <span>I agree to be contacted about this enquiry by phone, WhatsApp or email.</span>
+                </label>
             </div>
 
             <!-- Submit and Cancel Buttons -->
